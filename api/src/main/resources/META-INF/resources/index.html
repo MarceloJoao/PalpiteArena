@@ -46,6 +46,7 @@
     <button class="aba-btn" data-aba="palpites">🎯 Minhas Apostas</button>
     <button class="aba-btn" data-aba="boloes">🎲 Meus Bolões</button>
     <button class="aba-btn" data-aba="ranking">🏆 Ranking</button>
+    <button class="aba-btn" data-aba="regras">📜 Regras</button>
     <button class="aba-btn apenas-visitante" data-aba="auth">🔐 Entrar / Cadastrar</button>
     <button class="aba-btn apenas-admin" data-aba="admin">⚙️ Painel Admin</button>
   </nav>
@@ -223,31 +224,8 @@
       </div>
     </section>
 
-    <!-- ABA 4: RANKING & REGRAS DO DESAFIO X1 -->
+    <!-- ABA 4: RANKING DE USUÁRIOS (DESAFIOS X1 & BOLÕES) -->
     <section id="aba-ranking" class="aba-conteudo">
-      <!-- Quadro de Regras do Desafio X1 -->
-      <div class="painel-card">
-        <h2>📜 Como Funciona o Desafio X1 na PalpiteArena</h2>
-        <p>Apostas diretas entre dois perfis de usuários com retenção automática de saldo e liquidação ao término da partida:</p>
-        <div class="grade-regras">
-          <div class="card-regra regra-ouro">
-            <span class="regra-pontos">⚔️ 1. Desafio &amp; Escolhas Opostas</span>
-            <strong>Vitória Mandante • Empate • Vitória Visitante</strong>
-            <p>O Usuário A escolhe uma partida no Mural, informa o e-mail do Usuário B, o resultado e o valor. Para aceitar, B deve ter o mesmo saldo e escolher uma das outras 2 opções restantes.</p>
-          </div>
-          <div class="card-regra regra-prata">
-            <span class="regra-pontos">🔒 2. Retenção &amp; Expiração</span>
-            <strong>Saldo Travado até o Apito Final</strong>
-            <p>O Usuário A pode cancelar o convite somente antes de B aceitar. Se a partida começar e sair gol antes do aceite, o convite expira e o saldo volta para A. Aceita a aposta, o valor dos dois fica retido.</p>
-          </div>
-          <div class="card-regra regra-bronze">
-            <span class="regra-pontos">🏦 3. Prêmio &amp; Comissão da Casa (5%)</span>
-            <strong>Liquidação Automática no Fim do Jogo</strong>
-            <p>Quem acertar recebe 100% do que apostou de volta + 95% da aposta do adversário (5% vão para a Carteira Casa). Se nenhum dos dois acertar, ambos recebem seu valor de volta com desconto de 2,5% de cada para a Casa.</p>
-          </div>
-        </div>
-      </div>
-
       <!-- Tabela de Classificação Geral (2 Rankings: Desafios X1 e Bolões) -->
       <div class="painel-card painel-destaque">
         <div class="cabecalho-secao">
@@ -285,7 +263,82 @@
       </div>
     </section>
 
-    <!-- ABA 5: PAINEL ADMINISTRATIVO (Exclusivo para admin@arenapro.com) -->
+    <!-- ABA 5: REGRAS (DESAFIO X1 & REGRAS DO BOLÃO) -->
+    <section id="aba-regras" class="aba-conteudo">
+      <!-- Quadro 1: Regras do Desafio X1 -->
+      <div class="painel-card painel-destaque">
+        <h2>📜 Como Funciona o Desafio X1 na PalpiteArena</h2>
+        <p>Apostas diretas entre dois perfis de usuários com retenção automática de saldo e liquidação ao término da partida:</p>
+        <div class="grade-regras">
+          <div class="card-regra regra-ouro">
+            <span class="regra-pontos">⚔️ 1. Desafio &amp; Escolhas Opostas</span>
+            <strong>Vitória Mandante • Empate • Vitória Visitante</strong>
+            <p>O Usuário A escolhe uma partida no Mural, informa o e-mail do Usuário B, o resultado e o valor. Para aceitar, B deve ter o mesmo saldo e escolher uma das outras 2 opções restantes.</p>
+          </div>
+          <div class="card-regra regra-prata">
+            <span class="regra-pontos">🔒 2. Retenção &amp; Expiração</span>
+            <strong>Saldo Travado até o Apito Final</strong>
+            <p>O Usuário A pode cancelar o convite somente antes de B aceitar. Se a partida começar e sair gol antes do aceite, o convite expira e o saldo volta para A. Aceita a aposta, o valor dos dois fica retido.</p>
+          </div>
+          <div class="card-regra regra-bronze">
+            <span class="regra-pontos">🏦 3. Prêmio &amp; Comissão da Casa (5%)</span>
+            <strong>Liquidação Automática no Fim do Jogo</strong>
+            <p>Quem acertar recebe 100% do que apostou de volta + 95% da aposta do adversário (5% vão para a Carteira Casa). Se nenhum dos dois acertar, ambos recebem seu valor de volta com desconto de 2,5% de cada para a Casa.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quadro 2: Regras do Bolão (Passo a Passo + Regras de Pontuação e Premiação) -->
+      <div class="painel-card painel-destaque painel-regras-bolao">
+        <h2>🎲 Regras do Bolão</h2>
+        <p>Competição coletiva de placar exato entre múltiplos participantes sobre um conjunto de partidas selecionadas do Mural:</p>
+
+        <h3 class="subtitulo-secao-regras">👣 Passo a Passo — Como Criar e Participar de um Bolão</h3>
+        <div class="grade-regras grade-regras-espacada">
+          <div class="card-regra regra-ouro">
+            <span class="regra-pontos">PASSO 1 • SELEÇÃO NO MURAL</span>
+            <strong>Escolha das Partidas e Placares do Criador</strong>
+            <p>No menu <strong>Mural de Partidas ▾ → 🎲 Criar Bolão</strong>, marque com <strong>✅</strong> as partidas desejadas (ainda não iniciadas), clique em <strong>Confirmar Seleção</strong> e preencha os seus placares exatos para cada jogo.</p>
+          </div>
+          <div class="card-regra regra-prata">
+            <span class="regra-pontos">PASSO 2 • VALOR &amp; CONVITES</span>
+            <strong>Cota Individual e Envio aos Convidados</strong>
+            <p>Na aba <strong>🎲 Meus Bolões</strong>, defina o valor da aposta por participante (mínimo de <strong>R$ 5,00</strong>) e adicione os e-mails dos convidados. O valor da sua cota fica retido imediatamente ao criar o bolão.</p>
+          </div>
+          <div class="card-regra regra-bronze">
+            <span class="regra-pontos">PASSO 3 • ACEITE &amp; PALPITES LIVRES</span>
+            <strong>16 Combinações Rápidas (0 a 3 x 0 a 3) ou Manual</strong>
+            <p>Os convidados recebem o alerta no topo da tela. Ao aceitar (tendo saldo disponível), escolhem livremente seus placares clicando nas <strong>16 combinações rápidas (0 a 3 x 0 a 3)</strong> à direita ou digitando qualquer placar manualmente. <strong>É permitido repetir placares</strong> já escolhidos por outros jogadores.</p>
+          </div>
+        </div>
+
+        <h3 class="subtitulo-secao-regras">⚖️ Regras de Pontuação, Ranking, Premiação e Cancelamento</h3>
+        <div class="grade-regras grade-regras-quatro">
+          <div class="card-regra regra-ouro">
+            <span class="regra-pontos">🎯 1. Pontuação &amp; Ranking Empatado</span>
+            <strong>+3 Pontos por Placar Exato</strong>
+            <p>Cada placar exato acertado soma <strong>3 pontos</strong> (errar o placar exato soma 0 pontos). Todos iniciam empatados em <strong>1º lugar com 0 pontos</strong>, e jogadores com a mesma pontuação ocupam a <strong>mesma posição no ranking</strong> (ex.: 1º com 9 pts, 1º com 9 pts, 2º com 6 pts, 3º com 3 pts).</p>
+          </div>
+          <div class="card-regra regra-prata">
+            <span class="regra-pontos">🏆 2. Divisão do Prêmio &amp; Taxa (10%)</span>
+            <strong>90% do Pote para o(s) 1º Colocado(s)</strong>
+            <p>Ao término de todas as partidas do bolão, a <strong>Carteira Casa retém 10%</strong> do pote total arrecadado e os <strong>90% restantes são divididos igualmente</strong> entre todos os jogadores que terminarem empatados em <strong>1º lugar</strong> (com pontuação maior que zero).</p>
+          </div>
+          <div class="card-regra regra-roxa">
+            <span class="regra-pontos">🤝 3. Empate Geral sem Vencedor</span>
+            <strong>Taxa Reduzida de 2,5% e Reembolso de 97,5%</strong>
+            <p>Se todas as partidas terminarem e <strong>todos os jogadores empatarem com 0 pontos</strong> (ninguém acertou nenhum placar) ou todos empatarem no topo sem perdedores, ninguém vence o prêmio: a Casa cobra apenas <strong>2,5%</strong> de taxa administrativa de cada participante e devolve <strong>97,5% do valor apostado</strong> para a carteira de cada um.</p>
+          </div>
+          <div class="card-regra regra-bronze">
+            <span class="regra-pontos">🚪 4. Expiração, Desistência &amp; Cancelamento</span>
+            <strong>Regras de Segurança do Bolão</strong>
+            <p>Convites pendentes <strong>expiram automaticamente</strong> assim que o 1º jogo do bolão começa. Convidados que já aceitaram podem desistir antes do início do 1º jogo pagando <strong>multa de 20% para a Casa</strong> (recebem 80% de volta). O criador só pode cancelar o bolão (100% de reembolso) se ninguém tiver aceitado ou se todos os convidados desistirem/recusarem.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 6: PAINEL ADMINISTRATIVO (Exclusivo para admin@arenapro.com) -->
     <section id="aba-admin" class="aba-conteudo">
       <div id="aviso-permissao-admin" class="painel-card"></div>
 
@@ -332,7 +385,41 @@
         </div>
       </div>
 
-      <!-- Tabela de Carteiras dos Usuários (Visão Admin) -->
+      <!-- Bloco 2: Seleção de Competições do Mural (Máximo 4 Competições da API Externa) -->
+      <div class="painel-card painel-destaque">
+        <div class="cabecalho-secao">
+          <div>
+            <h2>🏆 Seleção de Competições do Mural (Máximo 4)</h2>
+            <p>Marque nos quadradinhos abaixo de <strong>1 a 4 competições</strong> da API externa (TheSportsDB). Ao marcar uma competição, ela passa para a lista de linhas à direita para confirmação rápida do Mural.</p>
+          </div>
+          <span id="badge-contador-competicoes-admin" class="badge badge-info">4 / 4 selecionadas</span>
+        </div>
+
+        <div class="layout-selecao-competicoes">
+          <!-- Coluna Esquerda: Grade de Quadradinhos das Competições Disponíveis -->
+          <div class="coluna-quadradinhos-competicoes">
+            <div class="subtitulo-coluna-competicoes">
+              <strong>⚽ Competições Disponíveis na API Externa</strong>
+              <small>Clique no quadradinho da competição para enviar ou remover da lista ao lado:</small>
+            </div>
+            <div id="grade-quadradinhos-competicoes" class="grade-quadradinhos-competicoes"></div>
+          </div>
+
+          <!-- Coluna Direita: Lista de Linhas das Competições Escolhidas (1 a 4) + Botão Confirmar -->
+          <div class="coluna-linhas-competicoes-selecionadas">
+            <div class="subtitulo-coluna-competicoes">
+              <strong>📋 Competições Escolhidas para o Mural (Mín. 1 • Máx. 4)</strong>
+              <small>Ordem das competições que serão exibidas no Mural de Partidas:</small>
+            </div>
+            <div id="lista-linhas-competicoes-selecionadas" class="lista-linhas-competicoes-selecionadas"></div>
+            <button id="btn-confirmar-competicoes-mural" type="button" class="btn btn-primario btn-bloco" style="margin-top: 14px;">
+              ✅ Confirmar Competições do Mural
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bloco 3: Tabela de Carteiras dos Usuários (Visão Admin) -->
       <div class="painel-card">
         <div class="cabecalho-secao">
           <div>
@@ -361,71 +448,6 @@
               </tr>
             </tbody>
           </table>
-        </div>
-      </div>
-
-      <!-- Card 3: Gerenciamento e Encerramento de Partidas (Dispara Liquidação Automática dos Desafios X1) -->
-      <div class="painel-card painel-destaque">
-        <div class="cabecalho-secao">
-          <div>
-            <h2>⚖️ Simular Gol / Finalizar Partidas &amp; Liquidar Apostas X1</h2>
-            <p>Ao finalizar uma partida com o placar oficial (ou apurar via Go/gRPC), a API liquida automaticamente todas as apostas X1 aceitas, credita o vencedor descontando 5% para a Carteira Casa e expira convites pendentes se sair gol.</p>
-          </div>
-        </div>
-        <div id="lista-partidas-admin" class="grade-partidas">
-          <p class="texto-vazio">Carregando partidas para gerenciamento...</p>
-        </div>
-      </div>
-
-      <div class="grade-dupla">
-        <!-- Card: Cadastro Manual de Time -->
-        <div class="painel-card">
-          <h2>🛡️ Cadastrar Novo Time</h2>
-          <p>Adicione um clube manualmente no banco (<code>POST /times</code>).</p>
-          <form id="form-criar-time" class="formulario">
-            <div class="campo-form">
-              <label for="time-nome">Nome do Clube</label>
-              <input type="text" id="time-nome" class="input-padrao" placeholder="ex: São Paulo" required />
-            </div>
-            <div class="campo-form">
-              <label for="time-escudo">URL do Escudo (opcional)</label>
-              <input type="url" id="time-escudo" class="input-padrao" placeholder="https://..." />
-            </div>
-            <button type="submit" class="btn btn-primario btn-bloco">➕ Cadastrar Time</button>
-          </form>
-        </div>
-
-        <!-- Card: Criação Manual de Partida -->
-        <div class="painel-card">
-          <h2>🏟️ Agendar Nova Partida</h2>
-          <p>Crie um confronto entre dois times cadastrados (<code>POST /partidas</code>).</p>
-          <form id="form-criar-partida" class="formulario">
-            <div class="campo-form">
-              <label for="partida-casa">Time da Casa (Mandante)</label>
-              <select id="partida-casa" class="input-padrao" required>
-                <option value="">Selecione o mandante...</option>
-              </select>
-            </div>
-            <div class="campo-form">
-              <label for="partida-fora">Time de Fora (Visitante)</label>
-              <select id="partida-fora" class="input-padrao" required>
-                <option value="">Selecione o visitante...</option>
-              </select>
-            </div>
-            <div class="campo-form">
-              <label for="partida-data">Data e Horário</label>
-              <input type="datetime-local" id="partida-data" class="input-padrao" required />
-            </div>
-            <button type="submit" class="btn btn-info btn-bloco">📅 Criar Partida Agendada</button>
-          </form>
-        </div>
-      </div>
-
-      <!-- Lista de Times Cadastrados -->
-      <div class="painel-card">
-        <h2>📋 Times Cadastrados no Banco (<code>GET /times</code>)</h2>
-        <div id="lista-times-admin" class="grade-times-admin">
-          <p class="texto-vazio">Carregando times...</p>
         </div>
       </div>
     </section>

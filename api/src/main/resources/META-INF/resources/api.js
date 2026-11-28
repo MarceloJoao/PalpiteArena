@@ -437,13 +437,89 @@ function preencherDatasHojeEAmanha() {
   return { hoje, amanha };
 }
 
-// 4 Campeonatos exibidos no Mural de Partidas (faixa de 6 dias: hoje-2 até hoje+3)
-const CAMPEONATOS_MURAL = [
-  { id: '4351', nome: 'Brasileirão Série A', temporada: '2026', rodadas: [36, 37, 38], ordemLiga: 1 },
-  { id: '4404', nome: 'Brasileirão Série B', temporada: '2026', rodadas: [0, 38], ordemLiga: 2 },
-  { id: '4328', nome: 'Premier League', temporada: '2026-2027', rodadas: [12, 13], ordemLiga: 3 },
-  { id: '4335', nome: 'La Liga', temporada: '2026-2027', rodadas: [14, 15], ordemLiga: 4 },
+// Catálogo completo das 15 competições disponíveis para seleção no Painel Admin (mínimo 1, máximo 4 ativas no Mural)
+const CATALOGO_COMPETICOES_MURAL = [
+  { id: '4351', nome: 'Brasileirão Série A', temporada: '2026', rodadas: [35, 36, 37, 38] },
+  { id: '4404', nome: 'Brasileirão Série B', temporada: '2026', rodadas: [0, 37, 38] },
+  { id: '4328', nome: 'Campeonato Inglês (Premier League)', temporada: '2026-2027', rodadas: [12, 13, 14] },
+  { id: '4335', nome: 'Campeonato Espanhol (La Liga)', temporada: '2026-2027', rodadas: [13, 14, 15] },
+  { id: '4725', nome: 'Copa do Brasil', temporada: '2026', rodadas: [0, 1, 2, 3, 4, 5, 6, 7] },
+  { id: '5118', nome: 'Copa do Nordeste', temporada: '2026', rodadas: [0, 1, 2, 3, 4] },
+  { id: '4480', nome: 'Champions League', temporada: '2026-2027', rodadas: [4, 5, 6] },
+  { id: '4481', nome: 'Europa League', temporada: '2026-2027', rodadas: [4, 5, 6] },
+  { id: '4759', nome: 'Campeonato Paulista', temporada: '2026', rodadas: [0, 1, 2, 3] },
+  { id: '4760', nome: 'Campeonato Carioca', temporada: '2026', rodadas: [0, 1, 2, 3] },
+  { id: '5770', nome: 'Campeonato Potiguar', temporada: '2026', rodadas: [0, 1, 2, 3] },
+  { id: '4501', nome: 'Copa Libertadores', temporada: '2026', rodadas: [0, 1, 2, 3] },
+  { id: '4724', nome: 'Copa Sul-Americana', temporada: '2026', rodadas: [0, 1, 2, 3] },
+  { id: '4331', nome: 'German Bundesliga', temporada: '2026-2027', rodadas: [11, 12, 13] },
+  { id: '4334', nome: 'Campeonato Francês (Ligue 1)', temporada: '2026-2027', rodadas: [12, 13, 14] },
 ];
+
+const CHAVE_STORAGE_COMPETICOES_MURAL = 'palpitearena_competicoes_mural_v1';
+const CHAVE_CACHE_RODADAS_MURAL = 'palpitearena_grade_4campeonatos_v2';
+const PADRAO_IDS_COMPETICOES_MURAL = ['4351', '4404', '4328', '4335'];
+
+let idsCompeticoesAtivasMural = [...PADRAO_IDS_COMPETICOES_MURAL];
+let rascunhoIdsCompeticoesAdmin = [...PADRAO_IDS_COMPETICOES_MURAL];
+
+function validarIdsCompeticoesMural(listaIds) {
+  if (!Array.isArray(listaIds)) return [];
+  const idsValidosCatalogo = new Set(CATALOGO_COMPETICOES_MURAL.map((c) => c.id));
+  const unicos = [];
+  listaIds.forEach((item) => {
+    const codigo = String(item || '').trim();
+    if (idsValidosCatalogo.has(codigo) && !unicos.includes(codigo) && unicos.length < 4) {
+      unicos.push(codigo);
+    }
+  });
+  return unicos;
+}
+
+async function carregarCompeticoesAtivasMural() {
+  try {
+    const resp = await requisicaoApi('/partidas/competicoes-mural');
+    const validadosApi = validarIdsCompeticoesMural(resp?.competicoesIds);
+    if (validadosApi.length >= 1 && validadosApi.length <= 4) {
+      idsCompeticoesAtivasMural = validadosApi;
+      localStorage.setItem(CHAVE_STORAGE_COMPETICOES_MURAL, JSON.stringify(validadosApi));
+      return idsCompeticoesAtivasMural;
+    }
+  } catch {
+    // Fallback para localStorage caso a rota ainda não esteja acessível
+  }
+
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_STORAGE_COMPETICOES_MURAL) || 'null');
+    const validadosLocal = validarIdsCompeticoesMural(salvo);
+    if (validadosLocal.length >= 1 && validadosLocal.length <= 4) {
+      idsCompeticoesAtivasMural = validadosLocal;
+      return idsCompeticoesAtivasMural;
+    }
+  } catch {
+    // Ignora erro de parse
+  }
+
+  idsCompeticoesAtivasMural = [...PADRAO_IDS_COMPETICOES_MURAL];
+  return idsCompeticoesAtivasMural;
+}
+
+function obterCompeticoesAtivasMural() {
+  const selecionadas = idsCompeticoesAtivasMural
+    .map((id, idx) => {
+      const item = CATALOGO_COMPETICOES_MURAL.find((c) => c.id === id);
+      return item ? { ...item, ordemLiga: idx + 1 } : null;
+    })
+    .filter(Boolean);
+
+  if (selecionadas.length === 0) {
+    return PADRAO_IDS_COMPETICOES_MURAL.map((id, idx) => {
+      const item = CATALOGO_COMPETICOES_MURAL.find((c) => c.id === id);
+      return { ...item, ordemLiga: idx + 1 };
+    });
+  }
+  return selecionadas;
+}
 
 const TIMES_FORA_4_CAMPEONATOS = new Set([
   'samgurali tskhaltubo',
@@ -512,13 +588,21 @@ async function buscarRodadaCampeonatoTheSportsDB(idLiga, rodada, temporada) {
 }
 
 async function buscarEventos4CampeonatosFaixa6Dias() {
-  const CHAVE_CACHE_RODADAS = 'palpitearena_grade_4campeonatos_v2';
+  const competicoesAtivas = obterCompeticoesAtivasMural();
+  const assinaturaIds = competicoesAtivas.map((c) => c.id).join(',');
   const hojeRef = obterDataLocalFormatada(0);
   try {
-    const cacheBruto = sessionStorage.getItem(CHAVE_CACHE_RODADAS);
+    const cacheBruto = sessionStorage.getItem(CHAVE_CACHE_RODADAS_MURAL);
     if (cacheBruto) {
       const cache = JSON.parse(cacheBruto);
-      if (cache && cache.dataRef === hojeRef && Date.now() - cache.ts < 10 * 60 * 1000 && Array.isArray(cache.eventos) && cache.eventos.length > 0) {
+      if (
+        cache &&
+        cache.dataRef === hojeRef &&
+        cache.assinaturaIds === assinaturaIds &&
+        Date.now() - cache.ts < 10 * 60 * 1000 &&
+        Array.isArray(cache.eventos) &&
+        cache.eventos.length > 0
+      ) {
         return cache.eventos;
       }
     }
@@ -527,11 +611,11 @@ async function buscarEventos4CampeonatosFaixa6Dias() {
   }
 
   const chamadas = [];
-  CAMPEONATOS_MURAL.forEach((camp) => {
+  competicoesAtivas.forEach((camp) => {
     camp.rodadas.forEach((rodada) => {
       chamadas.push(
         buscarRodadaCampeonatoTheSportsDB(camp.id, rodada, camp.temporada).then((lista) =>
-          lista.map((ev) => ({ ...ev, _ordemLiga: camp.ordemLiga, _nomeLiga: camp.nome }))
+          lista.map((ev) => ({ ...ev, _ordemLiga: camp.ordemLiga, _nomeLiga: camp.nome, _idLigaMural: camp.id }))
         )
       );
     });
@@ -550,8 +634,8 @@ async function buscarEventos4CampeonatosFaixa6Dias() {
   if (dentroFaixa6Dias.length > 0) {
     try {
       sessionStorage.setItem(
-        CHAVE_CACHE_RODADAS,
-        JSON.stringify({ dataRef: hojeRef, ts: Date.now(), eventos: dentroFaixa6Dias })
+        CHAVE_CACHE_RODADAS_MURAL,
+        JSON.stringify({ dataRef: hojeRef, assinaturaIds, ts: Date.now(), eventos: dentroFaixa6Dias })
       );
     } catch {
       // Ignora erro de quota
@@ -1964,6 +2048,152 @@ async function carregarRanking() {
   }
 }
 
+function renderizarSeletorCompeticoesAdmin() {
+  const gradeQuadradinhos = document.getElementById('grade-quadradinhos-competicoes');
+  const listaLinhas = document.getElementById('lista-linhas-competicoes-selecionadas');
+  const badgeContador = document.getElementById('badge-contador-competicoes-admin');
+  const btnConfirmar = document.getElementById('btn-confirmar-competicoes-mural');
+  if (!gradeQuadradinhos || !listaLinhas) return;
+
+  const qtd = rascunhoIdsCompeticoesAdmin.length;
+  if (badgeContador) {
+    badgeContador.textContent = `${qtd} / 4 selecionada${qtd === 1 ? '' : 's'}`;
+    badgeContador.className = `badge ${qtd >= 1 && qtd <= 4 ? 'badge-online' : 'badge-aviso'}`;
+  }
+  if (btnConfirmar) {
+    btnConfirmar.disabled = qtd < 1 || qtd > 4;
+  }
+
+  // Lado Esquerdo: Quadradinhos clicáveis com checkbox + nome da competição + código da API
+  gradeQuadradinhos.innerHTML = CATALOGO_COMPETICOES_MURAL.map((comp) => {
+    const pos = rascunhoIdsCompeticoesAdmin.indexOf(comp.id);
+    const marcada = pos !== -1;
+    return `
+      <button
+        type="button"
+        class="quadradinho-competicao ${marcada ? 'marcado' : ''}"
+        data-competicao-id="${escaparHtml(comp.id)}"
+        title="${escaparHtml(comp.nome)} (API ID: ${escaparHtml(comp.id)})"
+      >
+        <span class="caixa-check-competicao">${marcada ? '✓' : ''}</span>
+        <div class="info-quadradinho-competicao">
+          <strong class="nome-quadradinho-competicao">${escaparHtml(comp.nome)}</strong>
+          <small class="codigo-quadradinho-competicao">Código API: #${escaparHtml(comp.id)}</small>
+        </div>
+        ${marcada ? `<span class="ordem-pill-competicao">${pos + 1}ª</span>` : ''}
+      </button>
+    `;
+  }).join('');
+
+  gradeQuadradinhos.querySelectorAll('.quadradinho-competicao').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.competicaoId;
+      if (!id) return;
+      const idx = rascunhoIdsCompeticoesAdmin.indexOf(id);
+      if (idx !== -1) {
+        if (rascunhoIdsCompeticoesAdmin.length <= 1) {
+          mostrarToast('Mantenha pelo menos 1 competição selecionada para o Mural!', 'erro', 3000);
+          return;
+        }
+        rascunhoIdsCompeticoesAdmin.splice(idx, 1);
+      } else {
+        if (rascunhoIdsCompeticoesAdmin.length >= 4) {
+          mostrarToast('Você pode selecionar no máximo 4 competições para o Mural!', 'erro', 3000);
+          return;
+        }
+        rascunhoIdsCompeticoesAdmin.push(id);
+      }
+      renderizarSeletorCompeticoesAdmin();
+    });
+  });
+
+  // Lado Direito: Lista de linhas das competições escolhidas (1 a 4)
+  if (rascunhoIdsCompeticoesAdmin.length === 0) {
+    listaLinhas.innerHTML = `<p class="texto-vazio">Marque ao menos 1 competição nos quadradinhos ao lado.</p>`;
+  } else {
+    listaLinhas.innerHTML = rascunhoIdsCompeticoesAdmin
+      .map((id, idx) => {
+        const comp = CATALOGO_COMPETICOES_MURAL.find((c) => c.id === id);
+        if (!comp) return '';
+        return `
+          <div class="linha-competicao-selecionada">
+            <div class="linha-competicao-esquerda">
+              <span class="ordem-linha-competicao">${idx + 1}ª</span>
+              <div>
+                <strong>${escaparHtml(comp.nome)}</strong>
+                <small>TheSportsDB ID: <code>${escaparHtml(comp.id)}</code> • Temporada ${escaparHtml(comp.temporada)}</small>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-remover-linha-competicao"
+              data-remover-comp-id="${escaparHtml(comp.id)}"
+              title="Remover da seleção"
+            >
+              ✕
+            </button>
+          </div>
+        `;
+      })
+      .join('');
+
+    listaLinhas.querySelectorAll('.btn-remover-linha-competicao').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.removerCompId;
+        if (!id) return;
+        if (rascunhoIdsCompeticoesAdmin.length <= 1) {
+          mostrarToast('O Mural precisa ter pelo menos 1 competição selecionada!', 'erro', 3000);
+          return;
+        }
+        rascunhoIdsCompeticoesAdmin = rascunhoIdsCompeticoesAdmin.filter((item) => item !== id);
+        renderizarSeletorCompeticoesAdmin();
+      });
+    });
+  }
+}
+
+async function confirmarCompeticoesMuralAdmin() {
+  const validados = validarIdsCompeticoesMural(rascunhoIdsCompeticoesAdmin);
+  if (validados.length < 1 || validados.length > 4) {
+    mostrarToast('Escolha entre 1 e 4 competições para confirmar!', 'erro', 3500);
+    return;
+  }
+
+  const btn = document.getElementById('btn-confirmar-competicoes-mural');
+  if (btn) btn.disabled = true;
+
+  try {
+    try {
+      await requisicaoApi('/partidas/competicoes-mural', {
+        method: 'PUT',
+        body: JSON.stringify({ competicoesIds: validados }),
+      });
+    } catch {
+      // Fallback local caso o endpoint ainda não esteja publicado
+    }
+
+    idsCompeticoesAtivasMural = [...validados];
+    rascunhoIdsCompeticoesAdmin = [...validados];
+    localStorage.setItem(CHAVE_STORAGE_COMPETICOES_MURAL, JSON.stringify(validados));
+    sessionStorage.removeItem(CHAVE_CACHE_RODADAS_MURAL);
+    paginaAtualMural = 1;
+
+    renderizarSeletorCompeticoesAdmin();
+    const nomesEscolhidos = obterCompeticoesAtivasMural()
+      .map((c) => c.nome)
+      .join(' • ');
+    mostrarToast(`✅ Competições do Mural atualizadas: ${nomesEscolhidos}`);
+
+    await carregarPartidasExternasHojeEAmanha();
+    await importarTodasPartidasExternas(true);
+    await carregarPartidasArena();
+  } catch (erro) {
+    mostrarToast(erro.message || 'Erro ao confirmar competições do Mural.', 'erro');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function carregarPainelAdmin() {
   const banner = document.getElementById('aviso-permissao-admin');
   const sessao = obterSessao();
@@ -1972,31 +2202,24 @@ async function carregarPainelAdmin() {
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
         <div>
           <h2>🛡️ Painel do Administrador (${escaparHtml(sessao?.nome || 'Admin')})</h2>
-          <p>Gerencie a <strong>Carteira Casa</strong> (comissões de 5%), credite saldo fictício nos clientes e finalize partidas para liquidar apostas X1.</p>
+          <p>Gerencie a <strong>Carteira Casa</strong> (comissões de 5%), selecione até <strong>4 competições do Mural</strong> e credite saldo fictício nos clientes.</p>
         </div>
         <span class="badge badge-info">ADMIN: ${escaparHtml(sessao?.email || 'admin@arenapro.com')}</span>
       </div>
     `;
   }
 
-  const selectCasa = document.getElementById('partida-casa');
-  const selectFora = document.getElementById('partida-fora');
+  await carregarCompeticoesAtivasMural();
+  rascunhoIdsCompeticoesAdmin = [...idsCompeticoesAtivasMural];
+  renderizarSeletorCompeticoesAdmin();
+
   const selectUsuarioCredito = document.getElementById('credito-usuario-select');
   const tbodyUsuarios = document.getElementById('corpo-tabela-usuarios-admin');
-  const containerTimes = document.getElementById('lista-times-admin');
-  const containerPartidas = document.getElementById('lista-partidas-admin');
-
-  const inputData = document.getElementById('partida-data');
-  if (inputData && !inputData.value) {
-    inputData.value = `${obterDataLocalFormatada(1)}T16:00`;
-  }
 
   try {
-    const [carteiraCasa, usuarios, times, partidas] = await Promise.all([
+    const [carteiraCasa, usuarios] = await Promise.all([
       requisicaoApi('/desafios/carteira-casa'),
       requisicaoApi('/usuarios?pagina=0&tamanho=100'),
-      requisicaoApi('/times?pagina=0&tamanho=100'),
-      requisicaoApi('/partidas?pagina=0&tamanho=100'),
     ]);
 
     const elSaldoCasa = document.getElementById('admin-saldo-casa');
@@ -2005,8 +2228,6 @@ async function carregarPainelAdmin() {
     if (elTotalLiq) elTotalLiq.textContent = String(carteiraCasa?.totalApostasLiquidadas || 0);
 
     const listaUsuarios = Array.isArray(usuarios) ? usuarios : [];
-    const listaTimes = Array.isArray(times) ? times : [];
-    const listaPartidas = Array.isArray(partidas) ? partidas : [];
 
     if (selectUsuarioCredito) {
       selectUsuarioCredito.innerHTML =
@@ -2036,158 +2257,9 @@ async function carregarPainelAdmin() {
         })
         .join('');
     }
-
-    const opcoesTimes =
-      `<option value="">Selecione um time...</option>` +
-      listaTimes.map((t) => `<option value="${t.id}">${escaparHtml(t.nome)} (#${t.id})</option>`).join('');
-    if (selectCasa) selectCasa.innerHTML = opcoesTimes;
-    if (selectFora) selectFora.innerHTML = opcoesTimes;
-
-    if (containerTimes) {
-      containerTimes.innerHTML = listaTimes
-        .map((t) => {
-          const escudo = t.escudoUrl || ESCUDO_PADRAO;
-          return `
-            <div class="card-time-admin">
-              <div class="info-time-admin">
-                <img src="${escaparHtml(escudo)}" alt="${escaparHtml(t.nome)}" class="escudo-time" style="width:32px;height:32px;" onerror="this.src='${ESCUDO_PADRAO}'" />
-                <span title="${escaparHtml(t.nome)}">${escaparHtml(t.nome)}</span>
-              </div>
-              <button type="button" class="btn btn-perigo btn-pequeno btn-remover-time" data-time-id="${t.id}" data-time-nome="${escaparHtml(t.nome)}">🗑️</button>
-            </div>
-          `;
-        })
-        .join('');
-
-      containerTimes.querySelectorAll('.btn-remover-time').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const id = Number(btn.dataset.timeId);
-          btn.disabled = true;
-          try {
-            await requisicaoApi(`/times/${id}`, { method: 'DELETE' });
-            mostrarToast(`Time removido com sucesso!`);
-            await carregarPainelAdmin();
-          } catch (erro) {
-            mostrarToast(erro.message, 'erro');
-            btn.disabled = false;
-          }
-        });
-      });
-    }
-
-    if (containerPartidas) {
-      containerPartidas.innerHTML = listaPartidas
-        .slice(0, 12)
-        .map((p) => {
-          const nomeCasa = p.timeCasa?.nome || 'Time Casa';
-          const nomeFora = p.timeFora?.nome || 'Time Fora';
-          const escudoCasa = p.timeCasa?.escudoUrl || ESCUDO_PADRAO;
-          const escudoFora = p.timeFora?.escudoUrl || ESCUDO_PADRAO;
-          const finalizada = p.status === 'FINALIZADA';
-          const [golsCasaAtual = '0', golsForaAtual = '0'] = (p.placar || '0x0').split('x');
-          const { data: dataBr, hora: horaBr } = extrairDataEHoraArena(p.data);
-
-          return `
-            <article class="card-partida">
-              <div class="card-partida-topo">
-                <span class="liga-tag">Partida #${p.id} • 📅 ${escaparHtml(dataBr)} (${escaparHtml(horaBr)})</span>
-                <span class="badge ${finalizada ? 'badge-online' : 'badge-aviso'}">${p.status}</span>
-              </div>
-
-              <div class="confronto">
-                <div class="time-bloco">
-                  <img src="${escaparHtml(escudoCasa)}" alt="${escaparHtml(nomeCasa)}" class="escudo-time" onerror="this.src='${ESCUDO_PADRAO}'" />
-                  <span class="nome-time">${escaparHtml(nomeCasa)}</span>
-                </div>
-                <div class="placar-central">
-                  <span class="placar-numero">${escaparHtml(p.placar ? p.placar.replace('x', ' x ') : 'VS')}</span>
-                  <span class="versus-label">${finalizada ? 'Finalizada' : 'Agendada'}</span>
-                </div>
-                <div class="time-bloco">
-                  <img src="${escaparHtml(escudoFora)}" alt="${escaparHtml(nomeFora)}" class="escudo-time" onerror="this.src='${ESCUDO_PADRAO}'" />
-                  <span class="nome-time">${escaparHtml(nomeFora)}</span>
-                </div>
-              </div>
-
-              <div class="card-partida-rodape">
-                <form
-                  class="acoes-palpite-card form-finalizar-manual"
-                  data-partida-id="${p.id}"
-                  data-casa-id="${p.timeCasa?.id}"
-                  data-fora-id="${p.timeFora?.id}"
-                  data-iso="${escaparHtml(p.data)}"
-                >
-                  <div class="placar-inputs">
-                    <input type="number" min="0" max="99" required value="${escaparHtml(golsCasaAtual)}" class="input-padrao input-gols" name="golsCasa" />
-                    <span class="versus-label">x</span>
-                    <input type="number" min="0" max="99" required value="${escaparHtml(golsForaAtual)}" class="input-padrao input-gols" name="golsFora" />
-                  </div>
-                  <div style="display: flex; gap: 6px;">
-                    <button type="submit" class="btn btn-primario btn-pequeno" title="Finalizar partida e liquidar apostas X1">
-                      ✅ Finalizar &amp; Liquidar X1
-                    </button>
-                    <button type="button" class="btn btn-perigo btn-pequeno btn-remover-partida" data-partida-id="${p.id}" title="Excluir partida">
-                      🗑️
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </article>
-          `;
-        })
-        .join('');
-
-      containerPartidas.querySelectorAll('.form-finalizar-manual').forEach((form) => {
-        form.addEventListener('submit', async (ev) => {
-          ev.preventDefault();
-          const id = Number(form.dataset.partidaId);
-          const timeCasaId = Number(form.dataset.casaId);
-          const timeForaId = Number(form.dataset.foraId);
-          const dataIso = form.dataset.iso;
-          const golsCasa = form.elements.golsCasa.value.trim();
-          const golsFora = form.elements.golsFora.value.trim();
-          const placar = `${golsCasa}x${golsFora}`;
-
-          try {
-            await requisicaoApi(`/partidas/${id}`, {
-              method: 'PUT',
-              body: JSON.stringify({
-                timeCasaId,
-                timeForaId,
-                data: dataIso,
-                placar,
-                status: 'FINALIZADA',
-              }),
-            });
-            mostrarToast(`Partida #${id} finalizada (${placar})! Apostas X1 liquidadas e comissão de 5% creditada na Carteira Casa.`);
-            await sincronizarDadosUsuarioLogado();
-            await carregarPainelAdmin();
-            await carregarPartidasArena();
-          } catch (erro) {
-            mostrarToast(erro.message, 'erro');
-          }
-        });
-      });
-
-      containerPartidas.querySelectorAll('.btn-remover-partida').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const id = Number(btn.dataset.partidaId);
-          btn.disabled = true;
-          try {
-            await requisicaoApi(`/partidas/${id}`, { method: 'DELETE' });
-            mostrarToast(`Partida #${id} removida!`);
-            await carregarPainelAdmin();
-            await carregarPartidasArena();
-          } catch (erro) {
-            mostrarToast(erro.message, 'erro');
-            btn.disabled = false;
-          }
-        });
-      });
-    }
   } catch (erro) {
-    if (containerPartidas) {
-      containerPartidas.innerHTML = `<p class="texto-vazio">⚠️ API Quarkus offline (${escaparHtml(erro.message)}).</p>`;
+    if (tbodyUsuarios) {
+      tbodyUsuarios.innerHTML = `<tr><td colspan="6" class="texto-vazio">⚠️ API Quarkus offline (${escaparHtml(erro.message)}).</td></tr>`;
     }
   }
 }
@@ -2211,49 +2283,6 @@ async function creditarSaldoAdmin(evento) {
     );
     await sincronizarDadosUsuarioLogado();
     await carregarPainelAdmin();
-  } catch (erro) {
-    mostrarToast(erro.message, 'erro');
-  }
-}
-
-async function criarTimeManual(evento) {
-  evento.preventDefault();
-  const nome = document.getElementById('time-nome').value.trim();
-  const escudoUrl = document.getElementById('time-escudo').value.trim() || null;
-
-  try {
-    const criado = await requisicaoApi('/times', {
-      method: 'POST',
-      body: JSON.stringify({ nome, escudoUrl }),
-    });
-    mostrarToast(`Time "${criado.nome}" cadastrado!`);
-    document.getElementById('form-criar-time').reset();
-    await carregarPainelAdmin();
-  } catch (erro) {
-    mostrarToast(erro.message, 'erro');
-  }
-}
-
-async function criarPartidaManual(evento) {
-  evento.preventDefault();
-  const timeCasaId = Number(document.getElementById('partida-casa').value);
-  const timeForaId = Number(document.getElementById('partida-fora').value);
-  const dataBruta = document.getElementById('partida-data').value;
-  const data = dataBruta.length === 16 ? `${dataBruta}:00` : dataBruta;
-
-  try {
-    const criada = await requisicaoApi('/partidas', {
-      method: 'POST',
-      body: JSON.stringify({
-        timeCasaId,
-        timeForaId,
-        data,
-        status: 'AGENDADA',
-      }),
-    });
-    mostrarToast(`Partida #${criada.id} agendada no Mural!`);
-    await carregarPainelAdmin();
-    await carregarPartidasArena();
   } catch (erro) {
     mostrarToast(erro.message, 'erro');
   }
@@ -2319,13 +2348,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Painel Admin
   document.getElementById('form-creditar-saldo')?.addEventListener('submit', creditarSaldoAdmin);
-  document.getElementById('form-criar-time')?.addEventListener('submit', criarTimeManual);
-  document.getElementById('form-criar-partida')?.addEventListener('submit', criarPartidaManual);
+  document.getElementById('btn-confirmar-competicoes-mural')?.addEventListener('click', confirmarCompeticoesMuralAdmin);
   document.getElementById('btn-recarregar-admin')?.addEventListener('click', carregarPainelAdmin);
 
   atualizarCabecalhoUsuario();
   preencherDatasHojeEAmanha();
 
+  await carregarCompeticoesAtivasMural();
   await carregarPartidasExternasHojeEAmanha();
   const online = await verificarStatusApi();
   await carregarDadosIniciais(online);

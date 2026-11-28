@@ -69,6 +69,34 @@ public class PartidaResource {
     @Inject
     NotificadorPalpite notificador;
 
+    private static volatile List<String> competicoesAtivasMural = List.of("4351", "4404", "4328", "4335");
+
+    @GET
+    @Path("/competicoes-mural")
+    @Operation(summary = "Retorna os códigos das competições (1 a 4) selecionadas pelo Admin para o Mural")
+    public List<String> obterCompeticoesMural() {
+        return competicoesAtivasMural;
+    }
+
+    @PUT
+    @Path("/competicoes-mural")
+    @Operation(summary = "Atualiza as competições (mínimo 1, máximo 4) selecionadas pelo Admin para o Mural")
+    public Response atualizarCompeticoesMural(List<String> idsCompeticoes) {
+        if (idsCompeticoes == null || idsCompeticoes.isEmpty() || idsCompeticoes.size() > 4) {
+            throw new RegraNegocioException("Selecione no mínimo 1 e no máximo 4 competições para o Mural.");
+        }
+        List<String> limpos = idsCompeticoes.stream()
+                .filter(s -> s != null && !s.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
+        if (limpos.isEmpty() || limpos.size() > 4) {
+            throw new RegraNegocioException("Selecione no mínimo 1 e no máximo 4 competições válidas para o Mural.");
+        }
+        competicoesAtivasMural = limpos;
+        return Response.ok(competicoesAtivasMural).build();
+    }
+
     @GET
     @Operation(summary = "Lista partidas com paginação e filtro opcional por status")
     @APIResponse(responseCode = "200", description = "Página de partidas",
