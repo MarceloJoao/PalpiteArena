@@ -1,279 +1,227 @@
-# PalpiteArena ⚽🏆
+# PalpiteArena — Bolão Esportivo Colaborativo
 
-[![CI](https://github.com/MarceloJoao/PalpiteArena/actions/workflows/ci.yml/badge.svg)](https://github.com/MarceloJoao/PalpiteArena/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-
-Monorepo da plataforma **PalpiteArena** — sistema de bolões e palpites esportivos onde torcedores apostam em placares de partidas de futebol, acumulam pontos automaticamente e disputam rankings por rodada e temporada.
+**Disciplina:** DIM0547 — Desenvolvimento de Sistemas Web II (2026.2)  
+**Instituição:** Universidade Federal do Rio Grande do Norte (UFRN)  
+**Docente:** Prof. Francisco Marques Filho
 
 ---
 
-## 👥 Equipe
+## Equipe
 
-| Nome | Matrícula | GitHub |
+| Integrante | Matrícula | GitHub |
 |---|---|---|
-| **Antonnione Coelho** | 20250041045 | [@antonionne-coelho](https://github.com/antonionne-coelho) |
-| **João Marcelo de Souza** | 20220030819 | [@MarceloJoao](https://github.com/MarceloJoao) |
-
-* **Disciplina:** DIM0547 — Desenvolvimento de Sistemas Web II (2026.2 — UFRN)
-* **Docente:** Prof. Francisco Marques Filho
+| **Antonnione Coelho** | `20250041045` | [@antonionne-coelho](https://github.com/antonionne-coelho) |
+| **João Marcelo** | `20220030819` | [@MarceloJoao](https://github.com/MarceloJoao) |
 
 ---
 
-## 🎯 O que é o PalpiteArena
+## O que é o PalpiteArena?
 
-Organizar bolões de futebol entre amigos ou comunidades costuma depender de planilhas manuais sujeitas a erros de digitação, atrasos na conferência dos placares oficiais e falta de transparência na atualização do ranking. Além disso, os participantes frequentemente esquecem de registrar seus palpites antes do apito inicial ou demoram para descobrir quantos pontos somaram após o término de cada jogo.
+O **PalpiteArena** é uma plataforma web de palpites, desafios 1x1 e bolões esportivos. Os usuários acompanham partidas reais no mural, desafiam amigos ou participam de bolões coletivos com apuração automática e ranking em tempo real:
 
-O **PalpiteArena** resolve esse problema oferecendo uma plataforma web e uma API RESTful completas para gerenciar **usuários**, **times**, **partidas** e **palpites**, aplicando regras automáticas de pontuação (**3 pontos** para placar exato, **1 ponto** para acerto do vencedor ou empate e **0 pontos** para erro). Todas as entradas são validadas rigorosamente com retorno padronizado no formato **Problem Details ([RFC 9457](https://datatracker.ietf.org/doc/html/rfc9457))** e autenticação stateless via **JWT (HS256)**.
-
-Na **Sprint 2**, o sistema foi expandido com um microsserviço independente escrito em **Go (`services/notificacao`)**, que se comunica com a API principal em **Java/Quarkus (`api/`)** por meio de **gRPC** com contrato versionado em **Protocol Buffers (`protos/`)**. Esse serviço Go isola o trabalho concorrente de E/S que depende de terceiros — a consulta de placares reais na API externa *TheSportsDB* e o envio assíncrono de notificações por e-mail aos apostadores — garantindo que lentidões ou quedas externas nunca derrubem a API principal.
+- **Mural de Partidas & Placar ao Vivo:** exibe jogos dos principais campeonatos (integrado à API pública **TheSportsDB** com conversão automática para o horário de Brasília e suporte a placar ao vivo).
+- **Palpites Tradicionais:** pontuação automática ao encerrar a partida (**3 pontos** para placar exato; **1 ponto** para vencedor ou empate correto).
+- **Desafios X1 (1 contra 1):** apostas diretas entre dois jogadores (`VITÓRIA MANDANTE`, `EMPATE` ou `VITÓRIA VISITANTE`) com bloqueio de saldo (*escrow*) e comissão automática de **5%** para a Carteira Casa.
+- **Bolões de Múltiplas Partidas:** grupos com cota de entrada fixa, comissão de **10%** para a plataforma e prêmio líquido de **90%** (com divisão automática em caso de empate no 1º lugar).
+- **Microsserviço Go via gRPC:** comunicação entre serviços via **gRPC / Protocol Buffers v3** para consulta de placares oficiais externos (`ConsultarResultadoPartida`) e envio de notificações por e-mail via Console/SMTP Gmail (`NotificarPalpiteApurado`).
 
 ---
 
-## 📐 Arquitetura do Sistema
+## Arquitetura do Sistema
 
-O diagrama abaixo ilustra os serviços do monorepo e os protocolos pelos quais eles conversam (**REST/JSON**, **gRPC/Protobuf**, **SQL/JDBC** e **HTTPS**):
+O projeto adota uma arquitetura distribuída composta por dois serviços e um banco de dados relacional:
 
-```mermaid
-flowchart LR
-    Cliente["Navegador / Cliente HTTP"] -- "REST / JSON + JWT\n(:8080)" --> API["API Principal\n(Java 21 + Quarkus 3.39)"]
-    API -- "SQL / JDBC + Flyway\n(:5432)" --> DB[("PostgreSQL 16\n(Local / Neon)")]
-    API -- "gRPC / Protobuf\ncom deadline de 2s (:8081)" --> GO["Serviço de Notificações\n(Go 1.26)"]
-    GO -- "HTTPS GET\n(context.Context)" --> SPORTS["API Externa\n(TheSportsDB)"]
-    GO -- "Goroutines\n(Concorrência)" --> EMAIL["Disparo de E-mails\nTransacionais"]
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                         Cliente / Front-end Web                         │
+│            (Interface Dark Mode, Swagger UI, cURL, Postman)             │
+└───────────────────────────────────┬─────────────────────────────────────┘
+                                    │ HTTP / REST (JSON + Problem Details)
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                   API Principal — Java 25 + Quarkus                     │
+│  • Recursos REST (/usuarios, /partidas, /palpites, /desafios, /boloes)  │
+│  • Autenticação JWT (/auth/login, /auth/eu) e Painel Admin              │
+│  • Domínio Rico (Palpite, Partida, DesafioX1, Bolao, CarteiraCasa)      │
+│  • Persistência JPA / Panache + Migrações Flyway (V1 a V7)              │
+│  • Observabilidade SmallRye Health (/q/health/live e /q/health/ready)   │
+└───────────────┬─────────────────────────────────────────┬───────────────┘
+                │ JDBC (TCP :5432)                        │ gRPC / HTTP2 (:8081)
+                ▼                                         ▼
+┌───────────────────────────────┐         ┌───────────────────────────────┐
+│     PostgreSQL 17 / Neon      │         │    Microsserviço Go 1.25      │
+│  • Tabelas: usuario, time,    │         │  • NotificacaoService (gRPC)  │
+│    partida, palpite, bolao,   │         │  • Consulta TheSportsDB API   │
+│    desafio_x1, carteira_casa  │         │  • Disparo de E-mails (SMTP)  │
+└───────────────────────────────┘         └───────────────────────────────┘
 ```
 
-* **API Principal (`api/`):** Java 21, Quarkus 3.39.1, Hibernate ORM com Panache, migrações Flyway (`V1` a `V5`), Bean Validation, Problem Details (RFC 9457), SmallRye OpenAPI/Swagger UI, SmallRye Health (`/q/health`) e cliente gRPC (`quarkus-grpc`).
-* **Serviço Go (`services/notificacao/`):** Go 1.26, servidor gRPC (`google.golang.org/grpc`) com *Health Checking Protocol* (`grpc_health_v1`), *Server Reflection*, encerramento gracioso (`GracefulStop` no `SIGTERM`), *goroutines* concorrentes e respeito estrito a `context.Context`.
-* **Contrato (`protos/`):** Protocol Buffers (`proto3`) no pacote `arenapro.notificacao.v1`, validado com `buf lint` (`STANDARD` e `COMMENTS`).
-
-### Decisões de Arquitetura (ADRs)
-* 📄 **[ADR 01 — Responsabilidade do Microsserviço de Notificações e Resultados em Go](docs/decisoes/ADR-01-responsabilidade-servico-go.md)**
-* 📄 **[ADR 02 — Estratégia de Implantação em Nuvem (Render, Neon e GHCR)](docs/decisoes/ADR-02-implantacao.md)**
+### Documentos de Decisão Arquitetural (ADRs)
+- [ADR-01 — Responsabilidade do Microsserviço Go e Contrato gRPC](docs/decisoes/ADR-01-responsabilidade-servico-go.md)
+- [ADR-02 — Estratégia de Implantação em Nuvem (Render + Neon PostgreSQL)](docs/decisoes/ADR-02-implantacao.md)
 
 ---
 
-## 🌐 No Ar (Produção)
+## No Ar (Produção)
 
-A API principal está publicada em container no **Render** conectada a um banco **PostgreSQL gerenciado no Neon** (conforme detalhado na [ADR-02](docs/decisoes/ADR-02-implantacao.md)):
+A aplicação está implantada em nuvem no **Render** (via Blueprint [render.yaml](render.yaml)) conectada ao banco PostgreSQL gerenciado no **Neon**:
 
-* 🔗 **URL Pública da API / Interface Web:** [https://palpitearena-api.onrender.com](https://palpitearena-api.onrender.com)
-* 📖 **Swagger UI (Interativo no ar):** [https://palpitearena-api.onrender.com/q/swagger-ui](https://palpitearena-api.onrender.com/q/swagger-ui)
-* 📄 **Especificação OpenAPI (JSON/YAML no ar):** [https://palpitearena-api.onrender.com/q/openapi](https://palpitearena-api.onrender.com/q/openapi)
-* 🩺 **Health Check (Liveness + Readiness do Banco):** [https://palpitearena-api.onrender.com/q/health](https://palpitearena-api.onrender.com/q/health)
+- **Aplicação Web & API Principal:** https://palpitearena-api.onrender.com
+- **Swagger UI (Documentação Interativa):** https://palpitearena-api.onrender.com/q/swagger-ui
+- **Contrato OpenAPI 3.1 (YAML):** https://palpitearena-api.onrender.com/q/openapi
+- **Health Check (Liveness & Readiness):** https://palpitearena-api.onrender.com/q/health
 
-> **Nota sobre o plano gratuito:** No plano gratuito do Render, a instância hiberna após 15 minutos sem tráfego; a primeira requisição pode levar cerca de 30 a 50 segundos para iniciar (*cold start*). Conforme documentado na [ADR-02](docs/decisoes/ADR-02-implantacao.md), a API em produção opera com **degradação graciosa** sem o serviço Go (que roda junto da API no `docker compose`).
+> **Nota sobre o plano gratuito (Render Free Tier):** A instância hiberna após 15 minutos sem tráfego. A primeira requisição pode levar cerca de **30 a 50 segundos** (*cold start*) até o contêiner iniciar.
+
+### Resumo da Implantação
+1. **Infraestrutura como Código:** [render.yaml](render.yaml) na raiz do repositório e imagens publicadas automaticamente no **GitHub Container Registry (GHCR)** via [.github/workflows/ci.yml](.github/workflows/ci.yml).
+2. **Banco de Dados e Migrações:** PostgreSQL 17 gerenciado no **Neon**, com as migrações Flyway `V1` a `V7` validadas no startup e via job dedicado `/app/migrar`.
+3. **Segurança e Segredos:** credenciais de banco (`DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`) e de e-mail (`SMTP_*`) configuradas exclusivamente via variáveis de ambiente (`sync: false`), fora do repositório Git.
+4. **Resiliência (Degradação Graciosa):** se o microsserviço Go não estiver acessível no ambiente gratuito, o cliente gRPC captura `StatusRuntimeException`, registra o aviso em log e conclui a apuração normalmente sem interromper a transação principal.
 
 ---
 
-## 🛠️ Pré-requisitos
+## Como Rodar Localmente
 
-Para subir todo o sistema do zero via containers, **basta ter o Docker instalado**:
+### Opção 1: Com Docker Compose (Recomendado)
 
-| Ferramenta | Versão Recomendada | Finalidade |
+Sobe o banco **PostgreSQL 17**, o **microsserviço Go (`:8081`)** e a **API Java/Quarkus (`:8080`)** com *healthchecks* configurados:
+
+```bash
+docker compose up --build
+```
+
+Para encerrar e remover os volumes locais:
+
+```bash
+docker compose down -v
+```
+
+### Opção 2: Em Modo de Desenvolvimento
+
+1. **Suba o banco PostgreSQL:**
+   ```bash
+   docker compose up -d db
+   ```
+2. **Inicie o microsserviço Go (Terminal 1):**
+   ```bash
+   cd services/notificacao
+   go run .
+   ```
+3. **Inicie a API Quarkus com Live Reload (Terminal 2):**
+   ```bash
+   cd api
+   ./gradlew quarkusDev
+   ```
+
+### Variáveis de Ambiente
+
+O arquivo [.env.example](.env.example) documenta todas as variáveis aceitas (todas possuem valores padrão seguros para execução local):
+
+| Variável | Descrição | Valor Padrão Local |
 |---|---|---|
-| **Docker** & **Docker Compose** | Docker `24+` / Compose `v2+` | Subir banco, serviço Go e API em containers (obrigatório) |
-| **Java (JDK)** | `21` (Eclipse Temurin) | *Opcional* — apenas para rodar a API fora do Docker |
-| **Go** | `1.23+` / `1.26` | *Opcional* — apenas para rodar o serviço Go fora do Docker |
-| **Buf CLI** | `1.47+` | *Opcional* — apenas para validar/regenerar `.proto` localmente |
-| **mise** | `2026+` | *Opcional* — executor de tarefas (`mise.toml`) |
+| `POSTGRES_DB` | Nome do banco PostgreSQL local | `palpitearena` |
+| `POSTGRES_USER` | Usuário do banco PostgreSQL | `postgres` |
+| `POSTGRES_PASSWORD` | Senha do banco PostgreSQL | `postgres` |
+| `DATABASE_URL` | URL JDBC completa (pode apontar para o Neon ou container local) | `jdbc:postgresql://db:5432/palpitearena` |
+| `API_PORT` | Porta HTTP da API Quarkus | `8080` |
+| `NOTIFICACAO_GRPC_HOST` | Host do microsserviço Go | `notificacao` (`localhost` fora do Docker) |
+| `NOTIFICACAO_GRPC_PORT` | Porta TCP gRPC do microsserviço Go | `8081` |
+| `SMTP_HOST` / `SMTP_PORT` | Servidor SMTP opcional para envio real de e-mails | `smtp.gmail.com` / `587` |
+| `SMTP_USER` / `SMTP_PASS` | Conta e Senha de App para disparo de e-mails reais | *(vazio — usa log no console)* |
 
 ---
 
-## 🚀 Como Rodar
+## Como Testar
 
-### 1. Subir tudo com um único comando (`docker compose`)
-
-Num clone limpo do repositório, **sem precisar criar arquivo `.env` nem instalar Java ou Go**, execute na raiz do projeto:
-
-```bash
-docker compose up --build -d
-```
-
-O Docker Compose irá:
-1. Subir o banco **PostgreSQL 16** (`db`) e aguardar o `pg_isready` ficar saudável (`healthy`);
-2. Compilar o **serviço Go** (`notificacao`) em dois estágios (`golang:1.26` → `distroless/static:nonroot`, ~25 MB) e aguardar o health check gRPC (`/notificacao saude` → `SERVING`);
-3. Compilar a **API Quarkus** (`api`) em dois estágios (`eclipse-temurin:21-jdk` → `eclipse-temurin:21-jre`), aplicar automaticamente as migrações Flyway (`V1` a `V5`) e aguardar `GET /q/health` responder `UP`.
-
-Para conferir que todos os 3 serviços estão saudáveis (`healthy`):
-
-```bash
-docker compose ps
-```
-
-Saída esperada:
-```text
-NAME                         STATUS                   PORTS
-palpitearena-db-1            Up (healthy)             0.0.0.0:5432->5432/tcp
-palpitearena-notificacao-1   Up (healthy)             0.0.0.0:8081->8081/tcp
-palpitearena-api-1           Up (healthy)             0.0.0.0:8080->8080/tcp
-```
-
-* 🌐 **Aplicação / Front-end:** [http://localhost:8080](http://localhost:8080)
-* 📖 **Swagger UI Local:** [http://localhost:8080/q/swagger-ui](http://localhost:8080/q/swagger-ui)
-* 📄 **OpenAPI Local:** [http://localhost:8080/q/openapi](http://localhost:8080/q/openapi)
-* 🩺 **Health Check Local:** [http://localhost:8080/q/health](http://localhost:8080/q/health)
-
-Para encerrar os containers:
-```bash
-docker compose down
-```
-
-### 2. Variáveis de Ambiente
-
-O `docker-compose.yml` já possui valores padrão prontos para uso local. Caso queira customizar, copie o arquivo [`.env.example`](.env.example) para `.env`:
-
-```bash
-cp .env.example .env
-```
-
-| Variável | Padrão Local / Compose | Descrição |
-|---|---|---|
-| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/palpitearena` | URL JDBC do PostgreSQL (no Neon, inclui `?sslmode=require`) |
-| `DATABASE_USER` | `postgres` | Usuário do banco de dados |
-| `DATABASE_PASSWORD` | `postgres` | Senha do banco de dados |
-| `NOTIFICACAO_HOST` | `localhost` (`notificacao` no compose) | Host do servidor gRPC em Go |
-| `NOTIFICACAO_PORT` | `8081` | Porta TCP do servidor gRPC em Go |
-| `PORT` / `API_PORT` | `8080` | Porta HTTP onde a API Quarkus escuta |
-| `JWT_SECRET` | *(chave padrão de dev)* | Segredo HMAC-SHA256 para assinatura de tokens JWT |
-
-### 3. Aplicar migrações por comando / task
-
-Além da migração automática na subida, é possível aplicar as migrações Flyway e encerrar imediatamente por comando dedicado:
-
-```bash
-# Via mise
-mise run migrar
-
-# Ou via container Docker
-docker compose run --rm api /app/migrar
-```
-
----
-
-## 🧪 Como Testar
-
-A suíte de testes roda localmente e no GitHub Actions CI com a mesma configuração:
-
-### 1. Testes da API Principal (Quarkus / Java 21)
-
-Com o banco PostgreSQL acessível (por exemplo, `docker compose up -d db`):
+### 1. Testes da API Principal (Java / Quarkus)
 
 ```bash
 cd api
 ./gradlew test
 ```
-*(No Windows PowerShell: `.\gradlew.bat test` ou na raiz: `mise run test:api`)*
 
-**O que a suíte da API cobre (66 testes):**
-* **Unitários de Domínio (`DominioPalpitePartidaTest`):** Regras de cálculo de pontos (`Palpite.calcularPontos`: 3, 1 e 0 pts), formatação de partidas, papéis de usuário e emissão/validação de tokens JWT (`GeradorTokenJwt`) em JUnit 5 puro, sem banco e sem subir o Quarkus.
-* **Unitários de Casos de Uso com Dublês em Memória (`PartidaApuracaoUnitarioTest`, `AutenticacaoUnitarioTest`):** Testam apuração de partidas, consulta externa e login JWT usando repositórios e `NotificadorPalpite` falsos em memória.
-* **Cliente gRPC em Memória (`NotificadorPalpiteGrpcTest`):** Exercita o adaptador `NotificadorPalpiteGrpc` contra um servidor gRPC real em memória (`InProcessServer`), cobrindo sucesso, *deadline* excedido (`DEADLINE_EXCEEDED`), servidor fora do ar (`UNAVAILABLE`) e argumento inválido (`INVALID_ARGUMENT`).
-* **Integração com PostgreSQL Real (`CrudIntegracaoTest`):** Testa o ciclo completo de CRUD (`Time`, `Usuario`, `Partida` e `Palpite`), relacionamentos, paginação (`?pagina=&tamanho=`), filtros (`?status=`, `?usuarioId=`, `?partidaId=`) e apuração no banco PostgreSQL com migrações Flyway.
-* **Validação e OpenAPI (`ValidacaoErrosOpenApiTest`, `GreetingResourceTest`):** Verifica respostas de erro no padrão RFC 9457 (`application/problem+json`), publicação do `/q/openapi` e `/q/health/live`.
-* **Teste de Arquitetura (`ArchitectureTest`):** Regra **ArchUnit** garantindo que o pacote `..domain..` não depende de HTTP (`jakarta.ws.rs`), persistência (`..repository..`, `java.sql`), runtime Quarkus nem gRPC/Protobuf (`io.grpc..`, `com.google.protobuf..`), incluindo teste explícito que detecta a classe `DominioContaminado` de propósito.
+A suíte automatizada cobre:
+- **Testes Unitários de Domínio:** `DominioPalpitePartidaTest`, `PartidaApuracaoUnitarioTest`, `DesafioX1DominioTest` e `BolaoDominioTest` (regras de pontuação, bloqueio de saldo, comissão da Carteira Casa e divisão de prêmio em empate).
+- **Testes de Integração gRPC:** `NotificadorPalpiteGrpcTest` (comunicação real via stub Protobuf e degradação graciosa quando o servidor Go está indisponível).
+- **Testes de Integração CRUD e Persistência:** `CrudIntegracaoTest` (ciclo completo com PostgreSQL + Flyway `V1..V7`).
+- **Testes de Contrato HTTP e Problem Details (RFC 9457):** `FluxoApiTest` (status HTTP `201`, `400`, `404`, `409`, `422` e `application/problem+json`).
+- **Testes de Arquitetura (ArchUnit):** `ArquiteturaTest` (garante que o pacote `dominio` não dependa de frameworks web ou de infraestrutura).
 
-### 2. Testes do Microsserviço Go e Lint do Contrato Protobuf
+### 2. Testes do Microsserviço de Notificação (Go)
 
 ```bash
-# Testes de domínio (respeito a context/deadline, erros) e integração gRPC (bufconn)
 cd services/notificacao
-go test -v ./...
-
-# Lint do contrato Protocol Buffers (regras STANDARD e COMMENTS)
-cd ../../protos
-buf lint
+go test -v -race ./...
 ```
 
 ---
 
-## 💻 Exemplos de Chamadas à API (`curl`)
+## Principais Endpoints e Exemplos (`curl`)
 
-### 1. Cadastrar um Time (`POST /times`)
+> Para testar contra o ambiente em produção no Render, basta substituir `http://localhost:8080` por `https://palpitearena-api.onrender.com`.
 
-```bash
-curl -i -X POST http://localhost:8080/times \
-  -H "Content-Type: application/json" \
-  -d '{"nome": "Flamengo", "escudoUrl": "https://exemplo.com/flamengo.png"}'
-```
-
-**Resposta esperada (`201 Created`):**
-```json
-{
-  "id": 1,
-  "nome": "Flamengo",
-  "escudoUrl": "https://exemplo.com/flamengo.png"
-}
-```
-
-### 2. Cadastrar um Usuário e Autenticar com JWT (`POST /usuarios` e `POST /auth/login`)
+### 1. Verificar Saúde do Sistema (`/q/health`)
 
 ```bash
-curl -s -X POST http://localhost:8080/usuarios \
-  -H "Content-Type: application/json" \
-  -d '{"nome": "Antonnione Coelho", "email": "antonnione@ufrn.edu.br", "senha": "senha123"}'
-
-curl -s -X POST http://localhost:8080/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email": "antonnione@ufrn.edu.br", "senha": "senha123"}'
+curl -i http://localhost:8080/q/health
 ```
 
-**Resposta esperada (`200 OK`):**
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-  "tipo": "Bearer",
-  "expiraEmSegundos": 86400,
-  "usuarioId": 1,
-  "nome": "Antonnione Coelho",
-  "email": "antonnione@ufrn.edu.br",
-  "papel": "TORCEDOR"
-}
-```
-
-### 3. Apurar Resultado de Partida e Disparar Notificações gRPC (`POST /partidas/{id}/apurar`)
+### 2. Criar Usuário e Autenticar (`POST /usuarios` e `POST /auth/login`)
 
 ```bash
-curl -i -X POST http://localhost:8080/partidas/1/apurar \
+curl -i -X POST http://localhost:8080/usuarios \
   -H "Content-Type: application/json" \
-  -d '{"placar": "2x1"}'
+  -d '{"nome": "João Silva", "email": "joao.silva@ufrn.br"}'
 ```
 
-**Resposta esperada (`200 OK`):** Atualiza a partida para `FINALIZADA`, calcula os pontos de todos os palpites registrados, soma na `pontuacaoTotal` de cada usuário e aciona o microsserviço Go via gRPC (com *deadline* de 2s) para enviar os e-mails de resultado.
-
-### 4. Exemplo de Erro Padronizado — Problem Details ([RFC 9457](https://datatracker.ietf.org/doc/html/rfc9457))
+### 3. Finalizar Partida e Acionar Apuração + Notificação gRPC (`PATCH /partidas/{id}/resultado`)
 
 ```bash
-curl -i -X POST http://localhost:8080/palpites \
+curl -i -X PATCH http://localhost:8080/partidas/1/resultado \
   -H "Content-Type: application/json" \
-  -d '{}'
+  -d '{"golsMandante": 2, "golsVisitante": 1}'
 ```
 
-**Resposta esperada (`400 Bad Request` — `application/problem+json`):**
-```json
-{
-  "type": "/problems/validation-error",
-  "title": "Dados de entrada inválidos",
-  "status": 400,
-  "detail": "Um ou mais campos são inválidos. Veja 'errors' para os detalhes.",
-  "instance": "/palpites",
-  "errors": [
-    { "campo": "partidaId", "mensagem": "não deve ser nulo" },
-    { "campo": "placarprevisto", "mensagem": "não deve estar em branco" },
-    { "campo": "usuarioId", "mensagem": "não deve ser nulo" }
-  ]
-}
+### 4. Consultar Ranking de Jogadores (`GET /usuarios/ranking`)
+
+```bash
+curl -i "http://localhost:8080/usuarios/ranking?modalidade=DESAFIOS"
+```
+
+### 5. Exemplo de Erro Padronizado (RFC 9457 — `application/problem+json`)
+
+```bash
+curl -i -X POST http://localhost:8080/usuarios \
+  -H "Content-Type: application/json" \
+  -d '{"nome": "", "email": "email-invalido"}'
 ```
 
 ---
 
-## 🎥 Vídeos de Demonstração
+## Estrutura do Repositório
 
-* 🎬 **Sprint 2 (Produto Final, Microsserviço Go/gRPC, Compose e Implantação):** *(Link do vídeo de 5 minutos da Sprint 2)*
-* 🎬 **Sprint 1 (API, Persistência, Validação e Testes):** [Apresentação Sprint 1 (Google Drive)](https://drive.google.com/file/d/1AixQI5D8RF-haknZz9uLRsh3ehOi13NP/view?usp=sharing)
-* 🎬 **Sprint 0 (Proposta e Arquitetura):** [Apresentação da Proposta (Google Drive)](https://drive.google.com/file/d/15e5muSmkTPvpq0RxuDOFyqRg6K2rqs8r/view?usp=sharing)
+```
+PalpiteArena/
+├── .github/workflows/ci.yml        # Pipeline CI/CD (Java, Go, Buf, Docker Compose e GHCR)
+├── api/                            # API Principal (Java 25 + Quarkus + Flyway V1..V7)
+│   ├── Dockerfile                  # Build multi-stage com usuário não-root
+│   └── src/main/
+│       ├── java/.../palpitearena/  # Pacotes: dominio, aplicacao, infraestrutura e web
+│       └── resources/              # application.properties, db/migration e Front-end Web
+├── docs/decisoes/                  # ADRs (ADR-01 gRPC/Go e ADR-02 Implantação Render/Neon)
+├── protos/                         # Contrato Protocol Buffers v3 (buf.yaml + notificacao.proto)
+├── services/notificacao/           # Microsserviço em Go 1.25 (gRPC + TheSportsDB + SMTP)
+│   ├── Dockerfile                  # Build multi-stage com imagem final distroless
+│   └── internal/                   # Pacotes: dominio, grpc e infra
+├── docker-compose.yml              # Orquestração local completa (db + notificacao + api)
+└── render.yaml                     # Blueprint de implantação contínua no Render
+```
 
 ---
 
-## 📄 Licença
+## Vídeos de Demonstração
 
-Este projeto é distribuído sob a licença **MIT**. Consulte o arquivo [LICENSE](LICENSE) na raiz do repositório para mais detalhes.
+- **Sprint 0:** https://youtu.be/beN7E8f2aV0
+- **Sprint 1:** https://youtu.be/X2H0X4-tDvo
+- **Sprint 2:** **
