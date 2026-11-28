@@ -96,18 +96,14 @@ function salvarSessao(dadosLogin) {
  */
 function aplicarModoVisual() {
   const sessao = obterSessao();
-  const subtitulo = document.getElementById('subtitulo-modo');
   if (!sessao || !sessao.token) {
     document.body.dataset.modo = 'visitante';
-    if (subtitulo) subtitulo.textContent = 'Visitante — Entre para desafiar outros usuários';
     return;
   }
   if (ehAdmin()) {
     document.body.dataset.modo = 'admin';
-    if (subtitulo) subtitulo.textContent = 'Modo Administrador — Gestão de Partidas, Saldo e Carteira Casa';
   } else {
     document.body.dataset.modo = 'cliente';
-    if (subtitulo) subtitulo.textContent = 'Modo Cliente — Desafios X1 entre Usuários';
   }
 }
 
@@ -245,7 +241,7 @@ async function verificarStatusApi() {
 
   if (indicador) {
     indicador.textContent = online ? '● API Online' : '● API Offline';
-    indicador.className = online ? 'badge badge-online' : 'badge badge-offline';
+    indicador.className = online ? 'badge badge-online apenas-admin' : 'badge badge-offline apenas-admin';
   }
 
   // Quando a API volta a responder depois de ter ficado fora do ar, recarrega os dados automaticamente
@@ -313,6 +309,19 @@ async function sincronizarDadosUsuarioLogado() {
   }
 }
 
+function alternarVisaoAuth(modo = 'login') {
+  const blocoLogin = document.getElementById('bloco-auth-login');
+  const blocoCadastro = document.getElementById('bloco-auth-cadastro');
+  if (!blocoLogin || !blocoCadastro) return;
+  if (modo === 'cadastro') {
+    blocoLogin.classList.add('oculto');
+    blocoCadastro.classList.remove('oculto');
+  } else {
+    blocoCadastro.classList.add('oculto');
+    blocoLogin.classList.remove('oculto');
+  }
+}
+
 function atualizarCabecalhoUsuario() {
   aplicarModoVisual();
   const container = document.getElementById('info-usuario-topo');
@@ -320,7 +329,15 @@ function atualizarCabecalhoUsuario() {
 
   const sessao = obterSessao();
   if (!sessao || !sessao.token) {
-    container.innerHTML = `<span class="badge badge-aviso">Visitante (Não autenticado)</span>`;
+    container.innerHTML = `
+      <button type="button" id="btn-topo-entrar" class="btn btn-primario btn-pequeno">
+        🔐 Entrar / Cadastrar
+      </button>
+    `;
+    document.getElementById('btn-topo-entrar')?.addEventListener('click', () => {
+      alternarVisaoAuth('login');
+      selecionarAba('auth');
+    });
     const carteira = document.getElementById('info-carteira-topo');
     if (carteira) carteira.innerHTML = '';
     return;
@@ -915,15 +932,42 @@ function eventoExternoJaFinalizado(ev) {
   return ev.strStatus === 'FT' || ev.strStatus === 'AOT' || (temPlacar && !emAndamento);
 }
 
+function formatarFaseTempoReal(evExterno, horarioJogoMs) {
+  const status = String(evExterno?.strStatus || '').trim().toUpperCase();
+  const progresso = String(evExterno?.strProgress || '').trim().toUpperCase();
+
+  if (status === 'HT' || progresso === 'HT' || status.includes('HALF')) {
+    return 'Intervalo';
+  }
+  if (status === '1H' || progresso.includes('1H')) {
+    return '1º Tempo';
+  }
+  if (status === '2H' || progresso.includes('2H')) {
+    return '2º Tempo';
+  }
+  const minNum = parseInt(progresso || status, 10);
+  if (!Number.isNaN(minNum) && minNum > 0) {
+    return minNum <= 45 ? '1º Tempo' : '2º Tempo';
+  }
+  if (!Number.isNaN(horarioJogoMs)) {
+    const decorridoMin = (Date.now() - horarioJogoMs) / 60000;
+    if (decorridoMin >= 0 && decorridoMin <= 48) return '1º Tempo';
+    if (decorridoMin > 48 && decorridoMin <= 64) return 'Intervalo';
+    if (decorridoMin > 64 && decorridoMin <= 130) return '2º Tempo';
+  }
+  return '';
+}
+
 function obterEstadoTempoRealPartida(p) {
-  if (!p) return { placarExibicao: 'VS', aoVivo: false, finalizada: false };
+  if (!p) return { placarExibicao: 'VS', aoVivo: false, finalizada: false, faseAoVivo: '', nomeLiga: '' };
   const finalizada = p.status === 'FINALIZADA';
 
-  // Verifica se há placar ao vivo mais recente vindo da TheSportsDB em cache
+  // Verifica se há placar ao vivo mais recente e nome do campeonato vindos da TheSportsDB em cache
   const chave = chaveConfronto(p.timeCasa?.nome, p.timeFora?.nome);
   const evExterno = partidasExternasCache.find(
     (ev) => chaveConfronto(ev.strHomeTeam, ev.strAwayTeam) === chave
   );
+  const nomeLiga = evExterno?._nomeLiga || evExterno?.strLeague || '';
 
   let placarBruto = p.placar && String(p.placar).trim() !== '' ? String(p.placar).trim() : null;
   if (!finalizada && eventoExternoTemPlacar(evExterno)) {
@@ -941,8 +985,9 @@ function obterEstadoTempoRealPartida(p) {
     placarBruto = '0x0';
   }
 
+  const faseAoVivo = aoVivo ? formatarFaseTempoReal(evExterno, horarioJogoMs) : '';
   const placarExibicao = placarBruto ? placarBruto.replace('x', ' x ') : 'VS';
-  return { placarExibicao, aoVivo, finalizada, placarBruto };
+  return { placarExibicao, aoVivo, finalizada, placarBruto, faseAoVivo, nomeLiga };
 }
 
 async function importarEventoExternoParaArena(ev, cacheContexto = null, somenteAtualizarExistente = false) {
@@ -1231,13 +1276,14 @@ function renderizarPartidasArena(partidas) {
       const nomeFora = p.timeFora?.nome || 'Time Fora';
       const escudoCasa = p.timeCasa?.escudoUrl || ESCUDO_PADRAO;
       const escudoFora = p.timeFora?.escudoUrl || ESCUDO_PADRAO;
-      const { placarExibicao, aoVivo, finalizada } = obterEstadoTempoRealPartida(p);
+      const { placarExibicao, aoVivo, finalizada, faseAoVivo, nomeLiga } = obterEstadoTempoRealPartida(p);
       const { data: dataBr, hora: horaBr } = extrairDataEHoraArena(p.data);
 
+      const textoAoVivo = faseAoVivo ? `AO VIVO • ${escaparHtml(faseAoVivo)}` : 'AO VIVO';
       const badgeStatus = finalizada
         ? `<span class="badge badge-online">✅ FINALIZADA</span>`
         : aoVivo
-        ? `<span class="badge badge-info">🔴 AO VIVO (${escaparHtml(placarExibicao)})</span>`
+        ? `<span class="badge badge-aovivo"><span class="ponto-aovivo"></span>${textoAoVivo}</span>`
         : `<span class="badge badge-aviso">⏳ ABERTA PARA DESAFIO</span>`;
 
       const rodapeHtml =
@@ -1263,12 +1309,14 @@ function renderizarPartidasArena(partidas) {
           ? `<span class="caixinha-selecao-bolao ${selecionadaNoBolao ? 'marcada' : ''}" data-check-partida-id="${p.id}" title="Marcar/desmarcar partida para o Bolão">${selecionadaNoBolao ? '✅' : ''}</span>`
           : '';
 
+      const tituloTopoCard = nomeLiga ? `🏆 ${escaparHtml(nomeLiga)}` : `Jogo #${p.id}`;
+
       return `
-        <article class="card-partida ${!finalizada ? 'card-partida-clicavel' : ''} ${selecionadaNoBolao ? 'partida-selecionada-bolao' : ''}" data-card-partida-id="${p.id}">
+        <article class="card-partida ${finalizada ? 'card-partida-finalizada' : 'card-partida-clicavel'} ${selecionadaNoBolao ? 'partida-selecionada-bolao' : ''}" data-card-partida-id="${p.id}">
           <div class="card-partida-topo">
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
               ${caixinhaBolaoHtml}
-              <span class="liga-tag">Jogo #${p.id}</span>
+              <span class="liga-tag" title="${tituloTopoCard}">${tituloTopoCard}</span>
             </div>
             ${badgeStatus}
           </div>
@@ -1444,6 +1492,18 @@ async function enviarNovoDesafio(evento) {
    5. CONVITES RECEBIDOS (USUÁRIO B) E ABA "MINHAS APOSTAS"
    ========================================================================== */
 
+function atualizarBadgeContadorAba(idElemento, quantidade) {
+  const badge = document.getElementById(idElemento);
+  if (!badge) return;
+  if (quantidade > 0) {
+    badge.textContent = String(quantidade);
+    badge.classList.remove('oculto');
+  } else {
+    badge.textContent = '0';
+    badge.classList.add('oculto');
+  }
+}
+
 async function carregarConvitesPendentes() {
   const secao = document.getElementById('secao-convites-pendentes');
   const container = document.getElementById('lista-convites-pendentes');
@@ -1451,6 +1511,8 @@ async function carregarConvitesPendentes() {
 
   if (!secao || !container || !sessao || !sessao.usuarioId || !apiOnline) {
     secao?.classList.add('oculto');
+    atualizarBadgeContadorAba('badge-notif-palpites', 0);
+    atualizarBadgeContadorAba('badge-notif-boloes', 0);
     return;
   }
 
@@ -1459,6 +1521,7 @@ async function carregarConvitesPendentes() {
     const pendentesParaMim = (desafios || []).filter(
       (d) => d.status === 'PENDENTE' && Number(d.desafiado?.id) === Number(sessao.usuarioId)
     );
+    atualizarBadgeContadorAba('badge-notif-palpites', pendentesParaMim.length);
 
     pendentesParaMim.forEach((d) => {
       if (!convitesDesafioNotificadosIds.has(Number(d.id))) {
@@ -1481,27 +1544,33 @@ async function carregarConvitesPendentes() {
     }
   } catch {
     secao.classList.add('oculto');
+    atualizarBadgeContadorAba('badge-notif-palpites', 0);
   }
 
   // Verifica também se o usuário convidado recebeu convite(s) de Bolão
   try {
     const boloes = await requisicaoApi(`/boloes?usuarioId=${encodeURIComponent(sessao.usuarioId)}`);
+    let qtdBoloesPendentes = 0;
     (boloes || []).forEach((b) => {
       if (b.status !== 'ABERTO') return;
       const minhaPart = (b.participantes || []).find(
         (p) => Number(p.usuario?.id) === Number(sessao.usuarioId) && p.status === 'PENDENTE'
       );
-      if (minhaPart && !convitesBolaoNotificadosIds.has(Number(b.id))) {
-        convitesBolaoNotificadosIds.add(Number(b.id));
-        mostrarToast(
-          `🔔 Você recebeu um convite para o Bolão #${b.id} enviado por ${b.criador?.nome || 'um usuário'} (Valor: ${formatarMoeda(b.valorCota)})! Acesse a aba "🎲 Meus Bolões".`,
-          'sucesso',
-          8000
-        );
+      if (minhaPart) {
+        qtdBoloesPendentes++;
+        if (!convitesBolaoNotificadosIds.has(Number(b.id))) {
+          convitesBolaoNotificadosIds.add(Number(b.id));
+          mostrarToast(
+            `🔔 Você recebeu um convite para o Bolão #${b.id} enviado por ${b.criador?.nome || 'um usuário'} (Valor: ${formatarMoeda(b.valorCota)})! Acesse a aba "🎲 Meus Bolões".`,
+            'sucesso',
+            8000
+          );
+        }
       }
     });
+    atualizarBadgeContadorAba('badge-notif-boloes', qtdBoloesPendentes);
   } catch {
-    // Silencioso caso falhe na sondagem
+    atualizarBadgeContadorAba('badge-notif-boloes', 0);
   }
 }
 
@@ -2314,9 +2383,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Login e Cadastro
+  // Login e Cadastro (caixa única alternável + botão mostrar/ocultar senha)
   document.getElementById('form-login')?.addEventListener('submit', realizarLogin);
   document.getElementById('form-cadastro')?.addEventListener('submit', realizarCadastro);
+  document.getElementById('btn-mostrar-cadastro')?.addEventListener('click', () => alternarVisaoAuth('cadastro'));
+  document.getElementById('btn-mostrar-login')?.addEventListener('click', () => alternarVisaoAuth('login'));
+  document.querySelectorAll('.btn-toggle-senha').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.targetSenha);
+      if (!input) return;
+      const mostrando = input.type === 'text';
+      input.type = mostrando ? 'password' : 'text';
+      btn.textContent = mostrando ? '👁️' : '🙈';
+    });
+  });
 
   // Modal de Desafio X1
   document.getElementById('btn-fechar-modal-desafio')?.addEventListener('click', fecharModalDesafio);
@@ -3026,17 +3106,18 @@ async function renderizarDetalheBolao(bolao) {
       const nomeFora = p.timeFora?.nome || 'Time Fora';
       const escudoCasa = p.timeCasa?.escudoUrl || ESCUDO_PADRAO;
       const escudoFora = p.timeFora?.escudoUrl || ESCUDO_PADRAO;
-      const { placarExibicao, aoVivo, finalizada } = obterEstadoTempoRealPartida(p);
+      const { placarExibicao, aoVivo, finalizada, faseAoVivo } = obterEstadoTempoRealPartida(p);
       const meuPalpiteObj = (bolao.palpites || []).find(
         (pal) => Number(pal.partida?.id) === Number(p.id) && Number(pal.usuario?.id) === Number(sessao?.usuarioId)
       );
       const todosPalpitesJogo = (bolao.palpites || []).filter((pal) => Number(pal.partida?.id) === Number(p.id));
       const { data: dBr, hora: hBr } = extrairDataEHoraArena(p.data);
 
+      const rotuloAoVivo = faseAoVivo ? `🔴 AO VIVO • ${escaparHtml(faseAoVivo)}` : '🔴 AO VIVO';
       const badgeStatusJogo = finalizada
-        ? `<span class="badge badge-online">✅ FINALIZADA (${escaparHtml(placarExibicao)})</span>`
+        ? `<span class="badge badge-online">✅ FINALIZADA</span>`
         : aoVivo
-        ? `<span class="badge badge-info">🔴 AO VIVO (${escaparHtml(placarExibicao)})</span>`
+        ? `<span class="badge badge-aovivo">${rotuloAoVivo}</span>`
         : `<span class="badge badge-aviso">📅 ${escaparHtml(dBr)} (${escaparHtml(hBr)})</span>`;
 
       return `
