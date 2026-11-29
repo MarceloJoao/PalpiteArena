@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PalpiteArena — Desafios X1 &amp; Apostas entre Usuários</title>
-  <link rel="stylesheet" href="styles.css?v=20261126b" />
+  <link rel="stylesheet" href="styles.css?v=20261128e" />
 </head>
 <body data-modo="visitante">
 
@@ -15,17 +15,15 @@
         <span class="marca-icone">⚽</span>
         <div>
           <h1>Palpite<span>Arena</span></h1>
-          <small id="subtitulo-modo" class="subtitulo-topo">Desafios X1 entre Torcedores</small>
         </div>
       </div>
 
       <div class="topo-direita">
-        <span id="status-api" class="badge badge-aviso">● Verificando API...</span>
+        <span id="status-api" class="badge badge-aviso apenas-admin">● Verificando API...</span>
         <div id="info-carteira-topo"></div>
         <div id="info-usuario-topo">
-          <span class="badge badge-aviso">Visitante (Não autenticado)</span>
+          <button type="button" id="btn-topo-entrar" class="btn btn-primario btn-pequeno">🔐 Entrar / Cadastrar</button>
         </div>
-        <a href="/q/swagger-ui" target="_blank" class="link-swagger apenas-admin">Swagger UI ↗</a>
       </div>
     </div>
   </header>
@@ -43,11 +41,14 @@
         </button>
       </div>
     </div>
-    <button class="aba-btn" data-aba="palpites">🎯 Minhas Apostas</button>
-    <button class="aba-btn" data-aba="boloes">🎲 Meus Bolões</button>
+    <button class="aba-btn" data-aba="palpites" id="btn-aba-palpites">
+      🎯 Minhas Apostas <span id="badge-notif-palpites" class="contador-aba oculto">0</span>
+    </button>
+    <button class="aba-btn" data-aba="boloes" id="btn-aba-boloes">
+      🎲 Meus Bolões <span id="badge-notif-boloes" class="contador-aba oculto">0</span>
+    </button>
     <button class="aba-btn" data-aba="ranking">🏆 Ranking</button>
     <button class="aba-btn" data-aba="regras">📜 Regras</button>
-    <button class="aba-btn apenas-visitante" data-aba="auth">🔐 Entrar / Cadastrar</button>
     <button class="aba-btn apenas-admin" data-aba="admin">⚙️ Painel Admin</button>
   </nav>
 
@@ -105,30 +106,37 @@
 
     </section>
 
-    <!-- ABA 2: AUTENTICAÇÃO JWT & CADASTRO -->
+    <!-- ABA 2: AUTENTICAÇÃO JWT & CADASTRO (CAIXA ÚNICA CENTRALIZADA) -->
     <section id="aba-auth" class="aba-conteudo">
-      <div class="grade-dupla">
-        <!-- Card de Login -->
-        <div class="painel-card painel-destaque">
+      <div class="auth-container-unico">
+        <!-- Visão 1: Login (padrão) -->
+        <div id="bloco-auth-login" class="painel-card painel-destaque auth-card-unico">
           <h2>🔑 Entrar na Plataforma</h2>
           <p>Entre com seu e-mail e senha para desafiar outros usuários, aceitar convites e acompanhar suas apostas.</p>
           <form id="form-login" class="formulario">
             <div class="campo-form">
               <label for="login-email">E-mail</label>
-              <input type="email" id="login-email" class="input-padrao" placeholder="ex: antonionnecp7@gmail.com ou admin@arenapro.com" required />
+              <input type="email" id="login-email" class="input-padrao" placeholder="seuemail@exemplo.com" required />
             </div>
             <div class="campo-form">
               <label for="login-senha">Senha</label>
-              <input type="password" id="login-senha" class="input-padrao" placeholder="Sua senha (mín. 6 caracteres)" required />
+              <div class="input-senha-wrapper">
+                <input type="password" id="login-senha" class="input-padrao" placeholder="Sua senha (mín. 6 caracteres)" required />
+                <button type="button" class="btn-toggle-senha" data-target-senha="login-senha" title="Mostrar ou ocultar senha">👁️</button>
+              </div>
             </div>
             <button type="submit" class="btn btn-primario btn-bloco">Entrar na Conta</button>
           </form>
+          <div class="auth-alternar-rodape">
+            <span>Ainda não tem uma conta?</span>
+            <button type="button" id="btn-mostrar-cadastro" class="btn-link-auth">Cadastre-se agora</button>
+          </div>
         </div>
 
-        <!-- Card de Cadastro -->
-        <div class="painel-card">
-          <h2>📝 Criar Conta de Cliente</h2>
-          <p>Crie sua conta para participar dos desafios X1. O administrador pode creditar saldo fictício na sua carteira para testes.</p>
+        <!-- Visão 2: Cadastro (oculta até clicar em "Cadastre-se agora") -->
+        <div id="bloco-auth-cadastro" class="painel-card painel-destaque auth-card-unico oculto">
+          <h2>📝 Criar Conta</h2>
+          <p>Crie sua conta para participar dos desafios X1 e bolões da PalpiteArena.</p>
           <form id="form-cadastro" class="formulario">
             <div class="campo-form">
               <label for="cad-nome">Nome completo</label>
@@ -140,10 +148,17 @@
             </div>
             <div class="campo-form">
               <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
-              <input type="password" id="cad-senha" class="input-padrao" minlength="6" placeholder="******" required />
+              <div class="input-senha-wrapper">
+                <input type="password" id="cad-senha" class="input-padrao" minlength="6" placeholder="******" required />
+                <button type="button" class="btn-toggle-senha" data-target-senha="cad-senha" title="Mostrar ou ocultar senha">👁️</button>
+              </div>
             </div>
-            <button type="submit" class="btn btn-info btn-bloco">Cadastrar e Entrar</button>
+            <button type="submit" class="btn btn-primario btn-bloco">Cadastrar e Entrar</button>
           </form>
+          <div class="auth-alternar-rodape">
+            <span>Já possui uma conta?</span>
+            <button type="button" id="btn-mostrar-login" class="btn-link-auth">Entrar na conta</button>
+          </div>
         </div>
       </div>
     </section>
@@ -578,6 +593,6 @@
   <!-- Container para alertas flutuantes (Toasts) -->
   <div id="toast-container"></div>
 
-  <script src="api.js?v=20261126b"></script>
+  <script src="api.js?v=20261128e"></script>
 </body>
 </html>
