@@ -224,4 +224,4 @@ PalpiteArena/
 
 - **Sprint 0:** https://youtu.be/beN7E8f2aV0
 - **Sprint 1:** https://youtu.be/X2H0X4-tDvo
-- **Sprint 2:** **
+- **Sprint 2:** *https://drive.google.com/file/d/1Zds8IWlNTOeG2hbLUBKyER1ZC-Y6NcAk/view?usp=sharing*
