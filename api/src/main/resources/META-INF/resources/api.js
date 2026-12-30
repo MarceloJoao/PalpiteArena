@@ -455,30 +455,43 @@ function preencherDatasHojeEAmanha() {
 }
 
 // Catálogo completo das 15 competições disponíveis para seleção no Painel Admin (mínimo 1, máximo 4 ativas no Mural)
+// A temporada e as rodadas atuais são descobertas automaticamente via TheSportsDB (eventsnextleague/eventspastleague)
 const CATALOGO_COMPETICOES_MURAL = [
-  { id: '4351', nome: 'Brasileirão Série A', temporada: '2026', rodadas: [35, 36, 37, 38] },
-  { id: '4404', nome: 'Brasileirão Série B', temporada: '2026', rodadas: [0, 37, 38] },
-  { id: '4328', nome: 'Campeonato Inglês (Premier League)', temporada: '2026-2027', rodadas: [12, 13, 14] },
-  { id: '4335', nome: 'Campeonato Espanhol (La Liga)', temporada: '2026-2027', rodadas: [13, 14, 15] },
-  { id: '4725', nome: 'Copa do Brasil', temporada: '2026', rodadas: [0, 1, 2, 3, 4, 5, 6, 7] },
-  { id: '5118', nome: 'Copa do Nordeste', temporada: '2026', rodadas: [0, 1, 2, 3, 4] },
-  { id: '4480', nome: 'Champions League', temporada: '2026-2027', rodadas: [4, 5, 6] },
-  { id: '4481', nome: 'Europa League', temporada: '2026-2027', rodadas: [4, 5, 6] },
-  { id: '4759', nome: 'Campeonato Paulista', temporada: '2026', rodadas: [0, 1, 2, 3] },
-  { id: '4760', nome: 'Campeonato Carioca', temporada: '2026', rodadas: [0, 1, 2, 3] },
-  { id: '5770', nome: 'Campeonato Potiguar', temporada: '2026', rodadas: [0, 1, 2, 3] },
-  { id: '4501', nome: 'Copa Libertadores', temporada: '2026', rodadas: [0, 1, 2, 3] },
-  { id: '4724', nome: 'Copa Sul-Americana', temporada: '2026', rodadas: [0, 1, 2, 3] },
-  { id: '4331', nome: 'German Bundesliga', temporada: '2026-2027', rodadas: [11, 12, 13] },
-  { id: '4334', nome: 'Campeonato Francês (Ligue 1)', temporada: '2026-2027', rodadas: [12, 13, 14] },
+  { id: '4351', nome: 'Brasileirão Série A', temporada: '2026' },
+  { id: '4404', nome: 'Brasileirão Série B', temporada: '2026' },
+  { id: '4328', nome: 'Campeonato Inglês (Premier League)', temporada: '2026-2027' },
+  { id: '4335', nome: 'Campeonato Espanhol (La Liga)', temporada: '2026-2027' },
+  { id: '4725', nome: 'Copa do Brasil', temporada: '2026' },
+  { id: '5118', nome: 'Copa do Nordeste', temporada: '2026' },
+  { id: '4480', nome: 'Champions League', temporada: '2026-2027' },
+  { id: '4481', nome: 'Europa League', temporada: '2026-2027' },
+  { id: '4759', nome: 'Campeonato Paulista', temporada: '2026' },
+  { id: '4760', nome: 'Campeonato Carioca', temporada: '2026' },
+  { id: '5770', nome: 'Campeonato Potiguar', temporada: '2026' },
+  { id: '4501', nome: 'Copa Libertadores', temporada: '2026' },
+  { id: '4724', nome: 'Copa Sul-Americana', temporada: '2026' },
+  { id: '4331', nome: 'German Bundesliga', temporada: '2026-2027' },
+  { id: '4334', nome: 'Campeonato Francês (Ligue 1)', temporada: '2026-2027' },
 ];
 
 const CHAVE_STORAGE_COMPETICOES_MURAL = 'palpitearena_competicoes_mural_v1';
-const CHAVE_CACHE_RODADAS_MURAL = 'palpitearena_grade_4campeonatos_v2';
+const CHAVE_CACHE_RODADAS_MURAL = 'palpitearena_grade_4campeonatos_v3';
 const PADRAO_IDS_COMPETICOES_MURAL = ['4351', '4404', '4328', '4335'];
 
 let idsCompeticoesAtivasMural = [...PADRAO_IDS_COMPETICOES_MURAL];
 let rascunhoIdsCompeticoesAdmin = [...PADRAO_IDS_COMPETICOES_MURAL];
+
+async function buscarTodasPaginasApi(caminhoBase, tamanhoPagina = 100, maxPaginas = 20) {
+  const todos = [];
+  const separador = caminhoBase.includes('?') ? '&' : '?';
+  for (let pagina = 0; pagina < maxPaginas; pagina++) {
+    const lote = await requisicaoApi(`${caminhoBase}${separador}pagina=${pagina}&tamanho=${tamanhoPagina}`);
+    if (!Array.isArray(lote) || lote.length === 0) break;
+    todos.push(...lote);
+    if (lote.length < tamanhoPagina) break;
+  }
+  return todos;
+}
 
 function validarIdsCompeticoesMural(listaIds) {
   if (!Array.isArray(listaIds)) return [];
@@ -496,7 +509,8 @@ function validarIdsCompeticoesMural(listaIds) {
 async function carregarCompeticoesAtivasMural() {
   try {
     const resp = await requisicaoApi('/partidas/competicoes-mural');
-    const validadosApi = validarIdsCompeticoesMural(resp?.competicoesIds);
+    const listaBruta = Array.isArray(resp) ? resp : resp?.competicoesIds;
+    const validadosApi = validarIdsCompeticoesMural(listaBruta);
     if (validadosApi.length >= 1 && validadosApi.length <= 4) {
       idsCompeticoesAtivasMural = validadosApi;
       localStorage.setItem(CHAVE_STORAGE_COMPETICOES_MURAL, JSON.stringify(validadosApi));
@@ -592,16 +606,113 @@ function obterPrioridadeDiaMural(dataIso) {
   return 99;
 }
 
+function esperarMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function diferencaDiasYYYYMMDD(diaAlvo, diaBase) {
+  if (!diaAlvo || !diaBase) return 9999;
+  const tAlvo = Date.parse(`${diaAlvo.slice(0, 10)}T12:00:00Z`);
+  const tBase = Date.parse(`${diaBase.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(tAlvo) || Number.isNaN(tBase)) return 9999;
+  return Math.round((tAlvo - tBase) / (24 * 60 * 60 * 1000));
+}
+
+async function buscarJsonTheSportsDB(url, tentativas = 2) {
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      const resp = await fetch(url);
+      if (resp.ok) {
+        return await resp.json();
+      }
+      if ((resp.status === 429 || resp.status === 503) && i + 1 < tentativas) {
+        await esperarMs(1500);
+        continue;
+      }
+      return null;
+    } catch {
+      if (i + 1 < tentativas) {
+        await esperarMs(1200);
+        continue;
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
 async function buscarRodadaCampeonatoTheSportsDB(idLiga, rodada, temporada) {
   const url = `https://www.thesportsdb.com/api/v1/json/123/eventsround.php?id=${encodeURIComponent(idLiga)}&r=${encodeURIComponent(rodada)}&s=${encodeURIComponent(temporada)}`;
-  try {
-    const resp = await fetch(url);
-    if (!resp.ok) return [];
-    const dados = await resp.json();
-    return Array.isArray(dados?.events) ? dados.events : [];
-  } catch {
-    return [];
+  const dados = await buscarJsonTheSportsDB(url, 2);
+  return Array.isArray(dados?.events) ? dados.events : [];
+}
+
+async function descobrirEventosDinamicosLiga(camp, hojeRef) {
+  const [dadosNext, dadosPast] = await Promise.all([
+    buscarJsonTheSportsDB(`https://www.thesportsdb.com/api/v1/json/123/eventsnextleague.php?id=${encodeURIComponent(camp.id)}`, 2),
+    buscarJsonTheSportsDB(`https://www.thesportsdb.com/api/v1/json/123/eventspastleague.php?id=${encodeURIComponent(camp.id)}`, 2),
+  ]);
+
+  const listaNext = Array.isArray(dadosNext?.events) ? dadosNext.events : [];
+  const listaPast = Array.isArray(dadosPast?.events) ? dadosPast.events : [];
+  const eventosColetados = [...listaNext, ...listaPast];
+
+  // Descobre apenas as (temporada, rodada) que realmente estão próximas da janela de 6 dias (hoje-2 até hoje+3)
+  const paresRodadas = new Map();
+  const adicionarPar = (temporada, rodada) => {
+    const tempLimpa = String(temporada || camp.temporada || '').trim();
+    const numRodada = Number(rodada);
+    if (!tempLimpa || Number.isNaN(numRodada) || numRodada < 0) return;
+    const chave = `${tempLimpa}|${numRodada}`;
+    if (!paresRodadas.has(chave)) {
+      paresRodadas.set(chave, { temporada: tempLimpa, rodada: numRodada });
+    }
+  };
+
+  listaNext.forEach((ev) => {
+    if (!ev?.dateEvent) return;
+    const diff = diferencaDiasYYYYMMDD(ev.dateEvent, hojeRef);
+    if (diff >= -4 && diff <= 6) {
+      const temp = ev.strSeason || camp.temporada;
+      const r = Number(ev.intRound);
+      if (!Number.isNaN(r) && r >= 0) {
+        adicionarPar(temp, r);
+        // Se o próximo jogo é nos próximos 2 dias, a rodada seguinte também pode cair em +2/+3 dias
+        if (diff <= 2 && r > 0) {
+          adicionarPar(temp, r + 1);
+        }
+      }
+    }
+  });
+
+  listaPast.forEach((ev) => {
+    if (!ev?.dateEvent) return;
+    const diff = diferencaDiasYYYYMMDD(ev.dateEvent, hojeRef);
+    if (diff >= -5 && diff <= 2) {
+      const temp = ev.strSeason || camp.temporada;
+      const r = Number(ev.intRound);
+      if (!Number.isNaN(r) && r >= 0) {
+        adicionarPar(temp, r);
+        // Se o último jogo passado foi ontem/hoje, pode haver jogo de anteontem (-2) na rodada anterior
+        if (diff >= -2 && r > 1) {
+          adicionarPar(temp, r - 1);
+        }
+      }
+    }
+  });
+
+  for (const par of paresRodadas.values()) {
+    await esperarMs(180);
+    const listaRodada = await buscarRodadaCampeonatoTheSportsDB(camp.id, par.rodada, par.temporada);
+    eventosColetados.push(...listaRodada);
   }
+
+  return eventosColetados.map((ev) => ({
+    ...ev,
+    _ordemLiga: camp.ordemLiga,
+    _nomeLiga: camp.nome,
+    _idLigaMural: camp.id,
+  }));
 }
 
 async function buscarEventos4CampeonatosFaixa6Dias() {
@@ -627,26 +738,26 @@ async function buscarEventos4CampeonatosFaixa6Dias() {
     // Ignora erro de sessionStorage
   }
 
-  const chamadas = [];
-  competicoesAtivas.forEach((camp) => {
-    camp.rodadas.forEach((rodada) => {
-      chamadas.push(
-        buscarRodadaCampeonatoTheSportsDB(camp.id, rodada, camp.temporada).then((lista) =>
-          lista.map((ev) => ({ ...ev, _ordemLiga: camp.ordemLiga, _nomeLiga: camp.nome, _idLigaMural: camp.id }))
-        )
-      );
-    });
-  });
+  const todos = [];
+  for (let i = 0; i < competicoesAtivas.length; i++) {
+    const camp = competicoesAtivas[i];
+    const eventosLiga = await descobrirEventosDinamicosLiga(camp, hojeRef);
+    todos.push(...eventosLiga);
+    if (i + 1 < competicoesAtivas.length) {
+      await esperarMs(180);
+    }
+  }
 
-  const resultados = await Promise.all(chamadas);
-  const todos = resultados.flat();
-
-  // Filtra apenas eventos cuja data (já convertida para o fuso de Brasília) esteja dentro da faixa de 6 dias (hoje-2 até hoje+3)
-  const dentroFaixa6Dias = todos.filter((ev) => {
-    if (!ev || !ev.idEvent || !ev.strHomeTeam || !ev.strAwayTeam) return false;
+  // Deduplica por idEvent mantendo apenas eventos cuja data (já convertida para Brasília) esteja na faixa de 6 dias
+  const mapaUnicosFaixa = new Map();
+  todos.forEach((ev) => {
+    if (!ev || !ev.idEvent || !ev.strHomeTeam || !ev.strAwayTeam) return;
     const { dataComparacao } = converterUtcTheSportsDBParaBrasilia(ev);
-    return obterPrioridadeDiaMural(dataComparacao) <= 6;
+    if (obterPrioridadeDiaMural(dataComparacao) <= 6) {
+      mapaUnicosFaixa.set(ev.idEvent, ev);
+    }
   });
+  const dentroFaixa6Dias = Array.from(mapaUnicosFaixa.values());
 
   if (dentroFaixa6Dias.length > 0) {
     try {
@@ -673,25 +784,34 @@ function totalGolsPlacar(placar) {
 async function enriquecerPlacaresTempoRealLookup(eventos) {
   if (!Array.isArray(eventos) || eventos.length === 0) return eventos;
   const agoraMs = Date.now();
-  const enriquecidos = await Promise.all(
-    eventos.map(async (ev) => {
-      if (!ev || !ev.idEvent || ev.strStatus === 'FT' || ev.strStatus === 'AOT') return ev;
-      // Só consulta lookupevent.php para jogos cujo horário já iniciou (ou começou nas últimas 24h)
-      // Isso evita o bloqueio Error 1015 (rate limit do Cloudflare) da chave gratuita 123 da TheSportsDB
-      const { isoLocal } = converterUtcTheSportsDBParaBrasilia(ev);
-      const inicioMs = new Date(isoLocal).getTime();
-      const jaIniciou = !Number.isNaN(inicioMs) && inicioMs <= agoraMs + 15 * 60 * 1000;
-      if (!jaIniciou) return ev;
+  const enriquecidos = [];
 
-      try {
-        const resp = await fetch(
-          `https://www.thesportsdb.com/api/v1/json/123/lookupevent.php?id=${encodeURIComponent(ev.idEvent)}`
-        );
-        if (!resp.ok) return ev;
-        const dados = await resp.json();
-        const atualizado = Array.isArray(dados?.events) ? dados.events[0] : null;
-        if (!atualizado) return ev;
+  for (let i = 0; i < eventos.length; i++) {
+    const ev = eventos[i];
+    if (!ev || !ev.idEvent || ev.strStatus === 'FT' || ev.strStatus === 'AOT') {
+      enriquecidos.push(ev);
+      continue;
+    }
 
+    // Só consulta lookupevent.php para jogos cujo horário já iniciou (ou começa nos próximos 15 min)
+    // Execução cadenciada para evitar o Error 1015 (rate limit do Cloudflare) na chave gratuita 123
+    const { isoLocal } = converterUtcTheSportsDBParaBrasilia(ev);
+    const inicioMs = new Date(isoLocal).getTime();
+    const jaIniciou = !Number.isNaN(inicioMs) && inicioMs <= agoraMs + 15 * 60 * 1000;
+    if (!jaIniciou) {
+      enriquecidos.push(ev);
+      continue;
+    }
+
+    try {
+      const dados = await buscarJsonTheSportsDB(
+        `https://www.thesportsdb.com/api/v1/json/123/lookupevent.php?id=${encodeURIComponent(ev.idEvent)}`,
+        2
+      );
+      const atualizado = Array.isArray(dados?.events) ? dados.events[0] : null;
+      if (!atualizado) {
+        enriquecidos.push(ev);
+      } else {
         // Nunca deixa um cache atrasado regredir o placar que já tinha mais gols (ex.: 1x0 voltar para 0x0)
         const placarAntes = eventoExternoTemPlacar(ev)
           ? `${String(ev.intHomeScore).trim()}x${String(ev.intAwayScore).trim()}`
@@ -700,19 +820,21 @@ async function enriquecerPlacaresTempoRealLookup(eventos) {
           ? `${String(atualizado.intHomeScore).trim()}x${String(atualizado.intAwayScore).trim()}`
           : null;
         if (placarAntes && (!placarNovo || totalGolsPlacar(placarNovo) < totalGolsPlacar(placarAntes))) {
-          return {
+          enriquecidos.push({
             ...ev,
             ...atualizado,
             intHomeScore: ev.intHomeScore,
             intAwayScore: ev.intAwayScore,
-          };
+          });
+        } else {
+          enriquecidos.push({ ...ev, ...atualizado });
         }
-        return { ...ev, ...atualizado };
-      } catch {
-        return ev;
       }
-    })
-  );
+      await esperarMs(180);
+    } catch {
+      enriquecidos.push(ev);
+    }
+  }
   return enriquecidos;
 }
 
@@ -991,16 +1113,22 @@ function obterEstadoTempoRealPartida(p) {
 }
 
 async function importarEventoExternoParaArena(ev, cacheContexto = null, somenteAtualizarExistente = false) {
-  const timesAtuais = cacheContexto?.times || (await requisicaoApi('/times?pagina=0&tamanho=100'));
-  const partidasAtuais = cacheContexto?.partidas || (await requisicaoApi('/partidas?pagina=0&tamanho=100'));
+  const timesAtuais = cacheContexto?.times || (await buscarTodasPaginasApi('/times'));
+  const partidasAtuais = cacheContexto?.partidas || (await buscarTodasPaginasApi('/partidas'));
 
   const mapaTimes = cacheContexto?.mapaTimes || new Map();
   if (mapaTimes.size === 0 && Array.isArray(timesAtuais)) {
     timesAtuais.forEach((t) => mapaTimes.set(t.nome.trim().toLowerCase(), t));
   }
 
+  const { isoLocal, dataComparacao } = converterUtcTheSportsDBParaBrasilia(ev);
+  const mesmoDiaAproximado = (p) =>
+    Math.abs(diferencaDiasYYYYMMDD(extrairDiaLocalYYYYMMDD(p.data), dataComparacao)) <= 7;
+
   const partidaExistentePorNome = (partidasAtuais || []).find(
-    (p) => chaveConfronto(p.timeCasa?.nome, p.timeFora?.nome) === chaveConfronto(ev.strHomeTeam, ev.strAwayTeam)
+    (p) =>
+      chaveConfronto(p.timeCasa?.nome, p.timeFora?.nome) === chaveConfronto(ev.strHomeTeam, ev.strAwayTeam) &&
+      mesmoDiaAproximado(p)
   );
   if (somenteAtualizarExistente && !partidaExistentePorNome) {
     return null;
@@ -1009,7 +1137,6 @@ async function importarEventoExternoParaArena(ev, cacheContexto = null, somenteA
   const timeCasa = await garantirTimeNoBanco(ev.strHomeTeam, ev.strHomeTeamBadge, mapaTimes);
   const timeFora = await garantirTimeNoBanco(ev.strAwayTeam, ev.strAwayTeamBadge, mapaTimes);
 
-  const { isoLocal } = converterUtcTheSportsDBParaBrasilia(ev);
   const jaFinalizada = eventoExternoJaFinalizado(ev);
   const temPlacarParcialOuFinal = eventoExternoTemPlacar(ev);
   const horarioMs = new Date(isoLocal).getTime();
@@ -1024,7 +1151,9 @@ async function importarEventoExternoParaArena(ev, cacheContexto = null, somenteA
 
   const partidaExistente =
     partidaExistentePorNome ||
-    (partidasAtuais || []).find((p) => p.timeCasa?.id === timeCasa.id && p.timeFora?.id === timeFora.id);
+    (partidasAtuais || []).find(
+      (p) => p.timeCasa?.id === timeCasa.id && p.timeFora?.id === timeFora.id && mesmoDiaAproximado(p)
+    );
   if (partidaExistente) {
     const mudouStatus = jaFinalizada && partidaExistente.status !== 'FINALIZADA';
     const placarAvancou =
@@ -1074,8 +1203,8 @@ async function importarTodasPartidasExternas(silencioso = false) {
   if (!partidasExternasCache || partidasExternasCache.length === 0) return;
 
   try {
-    const times = await requisicaoApi('/times?pagina=0&tamanho=100');
-    const partidas = await requisicaoApi('/partidas?pagina=0&tamanho=100');
+    const times = await buscarTodasPaginasApi('/times');
+    const partidas = await buscarTodasPaginasApi('/partidas');
     const mapaTimes = new Map();
     (times || []).forEach((t) => mapaTimes.set(t.nome.trim().toLowerCase(), t));
 
@@ -1173,7 +1302,7 @@ async function carregarPartidasArena() {
   if (!container) return [];
 
   try {
-    const partidas = await requisicaoApi('/partidas?pagina=0&tamanho=100');
+    const partidas = await buscarTodasPaginasApi('/partidas');
     const listaMural = selecionarPartidasDoMural(partidas || []);
     partidasArenaCache = listaMural;
     renderizarPartidasArena(listaMural);
@@ -2235,7 +2364,7 @@ async function confirmarCompeticoesMuralAdmin() {
     try {
       await requisicaoApi('/partidas/competicoes-mural', {
         method: 'PUT',
-        body: JSON.stringify({ competicoesIds: validados }),
+        body: JSON.stringify(validados),
       });
     } catch {
       // Fallback local caso o endpoint ainda não esteja publicado
